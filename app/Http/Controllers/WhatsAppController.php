@@ -98,6 +98,36 @@ class WhatsAppController extends Controller
     ];
 
     /**
+     * Words that accept a stock-refusal offer ("Mau pesan 1 Lusin saja?").
+     * "mau" is also an order verb, so it never counts as an explicit "yes"
+     * on its own (see parseRefusedOfferReply()).
+     *
+     * @var list<string>
+     */
+    private const APPROVAL_WORDS = ['ya', 'iya', 'yaa', 'iyaa', 'yes', 'boleh', 'oke', 'ok', 'okay', 'okey', 'setuju', 'siap', 'sip', 'mau'];
+
+    /**
+     * Linking words in an offer reply ("ya basi dan baskom 1 lusin semua") —
+     * never part of a product name.
+     *
+     * @var list<string>
+     */
+    private const OFFER_LINK_WORDS = ['dan', 'sama', 'juga', 'semua', 'semuanya', 'keduanya', 'duanya', 'itu', 'ini', 'sesuai', 'stok', 'stoknya', 'ada', 'nya', 'untuk', 'utk'];
+
+    /**
+     * A reply containing one of these declines the offer — left to the normal flow.
+     *
+     * @var list<string>
+     */
+    private const NEGATION_WORDS = ['tidak', 'tdk', 'gak', 'ga', 'gk', 'nggak', 'ngga', 'enggak', 'engga', 'jangan', 'batal', 'cancel', 'gajadi'];
+
+    /**
+     * How long a stock-refusal offer stays answerable. It is also consumed by
+     * the very next message, whatever that message is (see handle()).
+     */
+    private const REFUSED_OFFER_TTL_MINUTES = 120;
+
+    /**
      * Products refused for lack of stock while handling this message, so a
      * follow-up like "30 lusin" (the offered maximum) knows which product.
      *
@@ -190,6 +220,10 @@ class WhatsAppController extends Controller
         try {
             $handled = false;
 
+            // A stock-refusal offer only answers the very next message; a
+            // refusal while handling this one stores a fresh offer.
+            $refusedOffer = $this->pullRefusedOffer($from);
+
             // ── Priority 0: cart inquiry at ANY step ─────────────────────────────
             if ($this->isLikelyCartQuery($body)) {
                 if (empty($session->cart)) {
@@ -276,6 +310,18 @@ class WhatsAppController extends Controller
                 }
                 // Not a confirmation — fall through to intent detection
                 // (allows customer to ask questions or add more items)
+            }
+
+            // ── Priority 1c.4: answer to a stock-refusal offer ────────────────────
+            // "ya 1 lusin aj" right after "stok X hanya 1 Lusin … Mau pesan
+            // 1 Lusin saja?" → order that quantity (capped by stock) of the
+            // refused product(s); an unclear name gets a confirmation question.
+            if (! $handled && $refusedOffer !== null && empty($session->pending_clarification)) {
+                $offerReply = $this->handleRefusedOfferReply($body, $refusedOffer, $session);
+                if ($offerReply !== null) {
+                    $reply = $offerReply;
+                    $handled = true;
+                }
             }
 
             // ── Priority 1c.5: quantity-only follow-up ("pesan 2 lusin") ──────────
@@ -800,9 +846,8 @@ Panduan mode:
     }
 
     /**
-     * Whether any word in the message is (a typo of) a SHOP_WORDS entry:
-     * exact for words of ≤4 letters, otherwise same first letter and
-     * Levenshtein distance ≤1 (5–6 letters) or ≤2 (7+), like normalizeUnit().
+     * Whether any word in the message is (a typo of) a SHOP_WORDS entry —
+     * see isTypoOf() for the tolerance.
      */
     private function mentionsShopWord(string $body): bool
     {
@@ -810,16 +855,7 @@ Panduan mode:
 
         foreach ($words as $word) {
             foreach (self::SHOP_WORDS as $shopWord) {
-                if ($word === $shopWord) {
-                    return true;
-                }
-
-                $length = mb_strlen($shopWord);
-                if ($length <= 4 || mb_substr($word, 0, 1) !== mb_substr($shopWord, 0, 1)) {
-                    continue;
-                }
-
-                if (levenshtein($word, $shopWord) <= ($length <= 6 ? 1 : 2)) {
+                if ($this->isTypoOf($word, $shopWord)) {
                     return true;
                 }
             }
@@ -1054,13 +1090,53 @@ Balas dalam format JSON:
         }
 
         // Pass 3: OR fallback — handles typos/partial names
-        return Product::where('stock', '>', 0)
+        $orFound = Product::where('stock', '>', 0)
             ->where(function ($q) use ($words) {
                 foreach ($words as $word) {
                     $q->orWhereRaw('LOWER(product_name) LIKE ?', ['%'.strtolower($word).'%']);
                 }
             })
             ->get();
+
+        if ($orFound->isNotEmpty()) {
+            return $orFound;
+        }
+
+        // Pass 4: per-word typo tolerance ("toples jumbbo"), only once every
+        // pass above found nothing, so earlier results never change. Every
+        // typed word must be (a typo of) a word in the product name.
+        $typedWords = array_map(fn ($w) => mb_strtolower($w), $words);
+
+        return Product::where('stock', '>', 0)->get()->filter(function (Product $product) use ($typedWords) {
+            $nameWords = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($product->product_name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+            foreach ($typedWords as $typed) {
+                if (! collect($nameWords)->contains(fn ($nameWord) => $this->isTypoOf($typed, $nameWord))) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
+    }
+
+    /**
+     * Whether $typed is $word or a typo of it: exact for words of ≤4
+     * letters, otherwise same first letter and Levenshtein distance ≤1
+     * (5–6 letters) or ≤2 (7+), like normalizeUnit().
+     */
+    private function isTypoOf(string $typed, string $word): bool
+    {
+        if ($typed === $word) {
+            return true;
+        }
+
+        $length = mb_strlen($word);
+        if ($length <= 4 || mb_substr($typed, 0, 1) !== mb_substr($word, 0, 1)) {
+            return false;
+        }
+
+        return levenshtein($typed, $word) <= ($length <= 6 ? 1 : 2);
     }
 
     // ─── Clarification resolver ───────────────────────────────────────────────
@@ -1631,8 +1707,225 @@ Balas dalam format JSON:
     private function rememberRefusedProducts(WhatsAppSession $session): void
     {
         if ($this->refusedProductIds !== []) {
-            $session->last_shown_products = array_values(array_unique($this->refusedProductIds));
+            $ids = array_values(array_unique($this->refusedProductIds));
+            $session->last_shown_products = $ids;
+            $this->storeRefusedOffer($session->phone_number, $ids);
         }
+    }
+
+    private function refusedOfferCacheKey(string $phone): string
+    {
+        return 'whatsapp:refused-offer:'.$phone;
+    }
+
+    /**
+     * Remember the refused products (and, after a confirmation question, the
+     * quantity asked) so the next message can accept the offer. A cache
+     * failure only loses this shortcut — the message itself still goes out.
+     *
+     * @param  list<int>  $productIds
+     */
+    private function storeRefusedOffer(string $phone, array $productIds, ?float $qty = null, ?string $unit = null): void
+    {
+        try {
+            Cache::put($this->refusedOfferCacheKey($phone), ['product_ids' => $productIds, 'qty' => $qty, 'unit' => $unit], now()->addMinutes(self::REFUSED_OFFER_TTL_MINUTES));
+        } catch (\Throwable $e) {
+            Log::warning('WhatsApp refused offer not cached: '.$e->getMessage(), ['phone' => $phone]);
+        }
+    }
+
+    /**
+     * The pending stock-refusal offer for this phone, removed from the cache
+     * so it never outlives the next message.
+     *
+     * @return array{product_ids: list<int>, qty: ?float, unit: ?string}|null
+     */
+    private function pullRefusedOffer(string $phone): ?array
+    {
+        try {
+            $offer = Cache::get($this->refusedOfferCacheKey($phone));
+            if ($offer !== null) {
+                Cache::forget($this->refusedOfferCacheKey($phone));
+            }
+        } catch (\Throwable $e) {
+            Log::warning('WhatsApp refused offer not read: '.$e->getMessage(), ['phone' => $phone]);
+
+            return null;
+        }
+
+        return is_array($offer) && ! empty($offer['product_ids']) ? $offer : null;
+    }
+
+    /**
+     * Reply to a stock-refusal offer, or null when the message isn't one (no
+     * "ya"/quantity, a "tidak", several quantities, or only other product
+     * names) so the normal flow handles it.
+     *
+     * @param  array{product_ids: list<int>, qty: ?float, unit: ?string}  $offer
+     */
+    private function handleRefusedOfferReply(string $body, array $offer, WhatsAppSession $session): ?string
+    {
+        $ids = array_map('intval', $offer['product_ids']);
+        $products = Product::whereIn('id', $ids)->get()
+            ->sortBy(fn ($p) => array_search($p->id, $ids))
+            ->values();
+        $parsed = $this->parseRefusedOfferReply($body);
+
+        // A reply that names products must also say "ya"/"boleh"/"mau"…, so
+        // "tambah my bottle 120 buah" stays a normal (adding) order.
+        if ($products->isEmpty() || $parsed === null || ! ($parsed['agreeing'] || ($parsed['qty'] !== null && $parsed['names'] === []))) {
+            return null;
+        }
+
+        $qty = $parsed['qty'] ?? $offer['qty'];
+        $unit = $parsed['qty'] !== null ? $parsed['unit'] : $offer['unit'];
+
+        $matchedIds = [];
+        $unmatched = [];
+        foreach ($parsed['names'] as $token) {
+            $hits = $products->filter(fn (Product $p) => $this->offerTokenMatchesProduct($token, $p))->pluck('id')->all();
+            if ($hits === []) {
+                $unmatched[] = $token;
+            }
+            $matchedIds = array_merge($matchedIds, $hits);
+        }
+
+        // Only other product names ("mau ember 2 lusin") → a new order, unless
+        // the reply opened with an explicit "ya"/"oke" → ask, don't guess.
+        if ($parsed['names'] !== [] && $matchedIds === [] && ! $parsed['approved']) {
+            return null;
+        }
+
+        if ($unmatched !== []) {
+            $this->storeRefusedOffer($session->phone_number, $ids, $qty, $unit);
+            $lines = $products->map(function (Product $p) use ($qty, $unit) {
+                $applied = $this->refusedOfferQuantity($p, $qty, $unit);
+
+                return "• *{$p->product_name}*".($applied !== null ? ' × '.$this->formatQtyUnit($applied['qty'], $applied['unit']) : ' (stok habis)');
+            })->join("\n");
+
+            return "Maaf kak, saya belum yakin produk yang dimaksud. Apakah maksudnya produk yang tadi stoknya kurang ini?\n{$lines}\n\n"
+                .'Balas *ya* untuk menambahkannya ke keranjang, atau ketik nama produk lengkap beserta jumlahnya jika maksud Anda produk lain.';
+        }
+
+        $targets = $matchedIds === [] ? $products : $products->whereIn('id', array_unique($matchedIds))->values();
+
+        // Same path as a quantity-only reply (handleQuantityOnly()): unit
+        // conversion, stock check (a quantity above stock is refused again
+        // with a new offer), cart line replaced, usual recap.
+        $items = $targets
+            ->map(fn (Product $p) => ($applied = $this->refusedOfferQuantity($p, $qty, $unit)) === null ? null : ['item' => $p->product_name] + $applied)
+            ->filter()
+            ->values()->all();
+
+        if ($items === []) {
+            return 'Maaf kak, stok produk tersebut sudah habis. Ada produk lain yang ingin dipesan?';
+        }
+
+        return $this->handleBulkOrder($items, $session)[0];
+    }
+
+    /**
+     * Reads an offer reply: whether it agrees ("ya", "boleh", "mau", …),
+     * whether it opens with an explicit yes (before any product word), the
+     * single quantity + unit if any, and the remaining (product) words.
+     * Null for a "tidak"/"batal" reply or one with several quantities.
+     *
+     * @return array{agreeing: bool, approved: bool, qty: ?float, unit: ?string, names: list<string>}|null
+     */
+    private function parseRefusedOfferReply(string $body): ?array
+    {
+        $text = mb_strtolower(trim($body));
+
+        $quantities = [];
+        preg_match_all('/(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)?)\s*(\p{L}+)/u', $text, $matches, PREG_SET_ORDER);
+        foreach ($matches as $match) {
+            $unit = $this->normalizeUnit($match[2]);
+            if (in_array($unit, self::QUANTITY_UNITS, true)) {
+                $quantities[] = ['text' => $match[0], 'qty' => (float) str_replace(',', '.', $match[1]), 'unit' => $unit];
+            }
+        }
+
+        if (count($quantities) > 1) {
+            return null;
+        }
+        if ($quantities !== []) {
+            $text = str_replace($quantities[0]['text'], ' ', $text);
+        }
+
+        $agreeing = false;
+        $approved = false;
+        $names = [];
+        foreach (preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            if (in_array($word, self::NEGATION_WORDS, true)) {
+                return null;
+            }
+            if (in_array($word, self::APPROVAL_WORDS, true)) {
+                $agreeing = true;
+                $approved = $approved || ($word !== 'mau' && $names === []);
+
+                continue;
+            }
+            if (in_array($word, self::FILLER_WORDS, true) || in_array($word, self::ORDER_VERBS, true) || in_array($word, self::OFFER_LINK_WORDS, true)) {
+                continue;
+            }
+            $names[] = $word;
+        }
+
+        return [
+            'agreeing' => $agreeing,
+            'approved' => $approved,
+            'qty' => $quantities[0]['qty'] ?? null,
+            'unit' => $quantities[0]['unit'] ?? null,
+            'names' => $names,
+        ];
+    }
+
+    /**
+     * Whether a word from an offer reply names this (refused) product. Looser
+     * than isTypoOf() — "bsi rurup" → BASI TUTUP BULAT — which is only safe
+     * because it is checked against the one or few products just refused:
+     * numbers exact, ≤4-letter words 1 typo, longer words 2 typos or a
+     * prefix of at least 3 letters.
+     */
+    private function offerTokenMatchesProduct(string $token, Product $product): bool
+    {
+        $nameWords = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($product->product_name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        foreach ($nameWords as $word) {
+            if ($token === $word) {
+                return true;
+            }
+            if (ctype_digit($token) || ctype_digit($word) || mb_strlen($token) < 3 || mb_strlen($word) < 3) {
+                continue;
+            }
+            if (str_starts_with($word, $token) || levenshtein($token, $word) <= (mb_strlen($word) <= 4 ? 1 : 2)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The quantity to order for an accepted offer: the one asked (still
+     * stock-checked by handleBulkOrder()), or the offered whole stock when
+     * the reply was only "ya". Null when the product is out of stock.
+     *
+     * @return array{qty: float, unit: string}|null
+     */
+    private function refusedOfferQuantity(Product $product, ?float $qty, ?string $unit): ?array
+    {
+        $max = $this->maxOrderableQuantity($product);
+        if ($max === null) {
+            return null;
+        }
+
+        if ($qty === null || $qty <= 0) {
+            return ['qty' => $max['qty'], 'unit' => $this->normalizeUnit($max['unit'], $product)];
+        }
+
+        return ['qty' => $qty, 'unit' => $this->normalizeUnit((string) ($unit ?? $product->sale_unit), $product)];
     }
 
     /**
@@ -1640,6 +1933,16 @@ Balas dalam format JSON:
      * at least one ("30 Lusin"), otherwise the loose pieces ("10 buah").
      */
     private function maxOrderableQty(Product $product): ?string
+    {
+        $max = $this->maxOrderableQuantity($product);
+
+        return $max === null ? null : $this->formatQtyUnit($max['qty'], $max['unit']);
+    }
+
+    /**
+     * @return array{qty: float, unit: string}|null
+     */
+    private function maxOrderableQuantity(Product $product): ?array
     {
         $stock = (float) $product->stock;
         $factor = UnitConverter::toBaseUnit(1, (string) ($product->sale_unit ?: 'Buah'), $product);
@@ -1650,10 +1953,10 @@ Balas dalam format JSON:
 
         $wholeUnits = floor(round($stock / $factor, 6));
         if ($wholeUnits >= 1) {
-            return $this->formatQtyUnit($wholeUnits, (string) ($product->sale_unit ?: 'Buah'));
+            return ['qty' => $wholeUnits, 'unit' => (string) ($product->sale_unit ?: 'Buah')];
         }
 
-        return $this->formatQtyUnit($stock, 'buah');
+        return ['qty' => $stock, 'unit' => 'buah'];
     }
 
     private function formatQtyUnit(float $qty, string $unit): string

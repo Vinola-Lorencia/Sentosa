@@ -121,6 +121,26 @@ class WhatsAppController extends Controller
      */
     public const OFF_TOPIC_REPLY = 'Maaf kak, saya asisten Toko Sentosa dan hanya bisa membantu seputar produk, harga, stok, dan pemesanan di toko kami. Ada barang yang ingin dicari atau dipesan?';
 
+    /**
+     * Reply when GPT says off_topic but the message mentions a shop word
+     * (often with a typo: "syaa ingin memesan barafng") — ask what they want
+     * instead of refusing.
+     */
+    public const ORDER_CLARIFICATION_REPLY = 'Barang apa yang ingin dicari atau dipesan, kak? Sebutkan nama produk, jumlah, dan satuannya (contoh: *TOPLES JUMBO 2 lusin*).';
+
+    /**
+     * Shop-related words that veto an off_topic refusal. Words of 4 letters
+     * or fewer must match exactly ("tau" ≠ "mau", "tokoh" ≠ "toko"); longer
+     * ones also match a typo with the same first letter (see mentionsShopWord()).
+     *
+     * @var list<string>
+     */
+    private const SHOP_WORDS = [
+        'pesan', 'memesan', 'pesanan', 'pesen', 'mesen', 'order', 'beli', 'membeli', 'mau', 'mw', 'ambil',
+        'barang', 'produk', 'stok', 'stock', 'ready', 'harga', 'kirim', 'pengiriman', 'ongkir',
+        'bayar', 'pembayaran', 'transfer', 'toko', 'katalog', 'keranjang', 'lusin', 'kodi', 'grosir',
+    ];
+
     // ─── Entry point ──────────────────────────────────────────────────────────
 
     public function handle(Request $request): Response
@@ -309,6 +329,12 @@ class WhatsAppController extends Controller
                         $session->step = 'confirm_order';
                         $session->save();
                     }
+
+                } elseif ($mode === 'off_topic' && $this->mentionsShopWord($body)) {
+                    // GPT misread a (typo'd) order/search as off topic — ask
+                    // what they want; cart/step stay exactly as they were.
+                    Log::info('Intent off_topic overridden (shop word found)', ['body' => $body]);
+                    $reply = self::ORDER_CLARIFICATION_REPLY;
 
                 } elseif ($mode === 'off_topic') {
                     // Not about the shop: fixed reply, no GPT reply call, and
@@ -743,7 +769,8 @@ Panduan mode:
 - "confirm": setuju/konfirmasi pesanan ("ya", "iya", "ok", "setuju", "benar", "lanjut")
 - "done": selesai memilih ("udah", "cukup", "itu saja", "sudah", "selesai", "segitu saja")
 - "cancel": batalkan ("batal", "cancel", "tidak jadi")
-- "off_topic": pesan yang TIDAK berkaitan dengan Toko Sentosa (produk, harga, stok, pemesanan, pengiriman, pembayaran, informasi toko), misalnya pengetahuan umum ("siapa penemu gravitasi"), tugas sekolah, berita, politik, resep, curhat, atau minta dibuatkan tulisan. Sapaan dan basa-basi singkat ("halo", "selamat pagi", "terima kasih", "ok kak") BUKAN off_topic, tetap "chat".
+- "off_topic": pesan yang TIDAK berkaitan dengan Toko Sentosa (produk, harga, stok, pemesanan, pengiriman, pembayaran, informasi toko), misalnya pengetahuan umum ("siapa penemu gravitasi"), tugas sekolah, berita, politik, resep, curhat, atau minta dibuatkan tulisan. Sapaan dan basa-basi singkat ("halo", "selamat pagi", "terima kasih", "ok kak") BUKAN off_topic, tetap "chat". Pilih "off_topic" HANYA jika topiknya jelas tidak berkaitan dengan toko; jika ragu, pilih "chat".
+- Pelanggan sering salah ketik atau menyingkat (contoh: "syaa ingin memesan barafng" = "saya ingin memesan barang", "memsan", "pesen", "mw" = "mau", "baranng"). Pahami maksudnya: pesan yang berniat memesan, membeli, atau bertanya barang/stok/harga BUKAN off_topic walaupun ada salah ketik.
 
 ⚠️ ATURAN WAJIB:
 - Jika pesan mengandung koma (,) dan setiap bagian berisi nama produk + angka → mode HARUS "bulk"
@@ -770,6 +797,35 @@ Panduan mode:
         \Log::info('Intent extracted', ['body' => $body, 'intent' => $intent]);
 
         return $intent;
+    }
+
+    /**
+     * Whether any word in the message is (a typo of) a SHOP_WORDS entry:
+     * exact for words of ≤4 letters, otherwise same first letter and
+     * Levenshtein distance ≤1 (5–6 letters) or ≤2 (7+), like normalizeUnit().
+     */
+    private function mentionsShopWord(string $body): bool
+    {
+        $words = preg_split('/[^\p{L}]+/u', mb_strtolower($body), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        foreach ($words as $word) {
+            foreach (self::SHOP_WORDS as $shopWord) {
+                if ($word === $shopWord) {
+                    return true;
+                }
+
+                $length = mb_strlen($shopWord);
+                if ($length <= 4 || mb_substr($word, 0, 1) !== mb_substr($shopWord, 0, 1)) {
+                    continue;
+                }
+
+                if (levenshtein($word, $shopWord) <= ($length <= 6 ? 1 : 2)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     // ─── Stage 2: DB search with keywords ────────────────────────────────────

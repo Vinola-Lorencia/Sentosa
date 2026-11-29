@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Http;
 use OpenAI\Laravel\Facades\OpenAI;
 use OpenAI\Resources\Chat;
 use OpenAI\Responses\Chat\CreateResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -133,6 +134,74 @@ class WhatsAppOffTopicTest extends TestCase
 
         OpenAI::assertSent(Chat::class, fn (string $method, array $params) => str_contains($params['messages'][0]['content'], 'Kamu adalah ekstraktor intent')
             && str_contains($params['messages'][0]['content'], '"off_topic"'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function shopMessagesWithTypos(): array
+    {
+        return [
+            'syaa memesan barafng' => ['syaa ingin memesan barafng'],
+            'memsan barang' => ['saya ingin memsan barang'],
+            'mw pesen barang' => ['mw pesen barang'],
+            'pesan baranng' => ['pesan baranng'],
+            'ada stok barang' => ['ada stok barang?'],
+        ];
+    }
+
+    #[DataProvider('shopMessagesWithTypos')]
+    public function test_shop_message_misread_as_off_topic_gets_clarification_instead_of_refusal(string $message): void
+    {
+        $bottle = $this->product();
+        $cart = [[
+            'product_id' => $bottle->id, 'product_name' => 'MY BOTTLE', 'qty' => 2, 'unit' => 'Lusin', 'price' => 66000, 'subtotal' => 132000,
+        ]];
+        WhatsAppSession::create(['phone_number' => self::PHONE, 'step' => 'chat', 'messages' => [], 'cart' => $cart]);
+        // GPT (wrongly) calls the typo'd order off topic — the safety net must catch it.
+        OpenAI::fake([$this->intent('off_topic')]);
+
+        $this->send($message);
+
+        $session = WhatsAppSession::where('phone_number', self::PHONE)->firstOrFail();
+        $this->assertSame(WhatsAppController::ORDER_CLARIFICATION_REPLY, $this->lastReply());
+        $this->assertEquals($cart, $session->cart);
+        $this->assertSame('chat', $session->step);
+        OpenAI::assertSent(Chat::class, 1);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function clearlyOffTopicMessages(): array
+    {
+        return [
+            'presiden' => ['siapa presiden Indonesia?'],
+            'puisi' => ['buatkan puisi tentang hujan'],
+            'kurs dolar' => ['berapa kurs dolar hari ini?'],
+            'penemu gravitasi' => ['kamu tau ga siapa penemu gravitasi'],
+        ];
+    }
+
+    #[DataProvider('clearlyOffTopicMessages')]
+    public function test_clearly_off_topic_message_is_still_refused(string $message): void
+    {
+        OpenAI::fake([$this->intent('off_topic')]);
+
+        $this->send($message);
+
+        $this->assertSame(WhatsAppController::OFF_TOPIC_REPLY, $this->lastReply());
+        OpenAI::assertSent(Chat::class, 1);
+    }
+
+    public function test_extract_intent_prompt_tolerates_typos_and_limits_off_topic(): void
+    {
+        OpenAI::fake([$this->intent('off_topic')]);
+
+        $this->send('siapa presiden Indonesia?');
+
+        OpenAI::assertSent(Chat::class, fn (string $method, array $params) => str_contains($params['messages'][0]['content'], 'salah ketik')
+            && str_contains($params['messages'][0]['content'], 'HANYA jika topiknya jelas tidak berkaitan dengan toko'));
     }
 
     public function test_chat_reply_prompt_has_topic_limit(): void

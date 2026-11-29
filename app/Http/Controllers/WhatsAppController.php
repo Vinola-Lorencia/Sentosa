@@ -143,7 +143,7 @@ class WhatsAppController extends Controller
     private const HOW_TO_ORDER_REPLY = "Untuk memesan, ketik nama produk beserta jumlah dan satuannya, contoh: *TOPLES JUMBO 2 lusin*.\n"
         .'Belum tahu nama produknya? Tanyakan dulu, misalnya: *ada toples?* — setelah produknya tampil, cukup balas jumlahnya (contoh: *2 lusin*).';
 
-    private const TRANSFER_PROOF_REPLY = 'Bukti transfer diterima. Admin akan memeriksa dan mengonfirmasi pesanan Anda. Terima kasih 🙏';
+    private const TRANSFER_PROOF_REPLY = 'Terima kasih kak 🙏 Bukti transfer akan diperiksa oleh pemilik toko. Pesanan akan diproses setelah pembayaran dikonfirmasi.';
 
     /**
      * Fixed reply for messages unrelated to the shop (general knowledge,
@@ -1983,20 +1983,27 @@ Balas dalam format JSON:
 
     // ─── Send helpers ─────────────────────────────────────────────────────────
 
-    private function sendMessage(string $to, string $body, ?string $mediaUrl = null): void
+    /**
+     * Whether the provider accepted the message (Twilio throws on failure,
+     * so reaching the end counts as sent).
+     */
+    private function sendMessage(string $to, string $body, ?string $mediaUrl = null): bool
     {
         $provider = env('WHATSAPP_PROVIDER', 'twilio');
 
         if ($provider === 'fonnte') {
-            $this->sendViaFonnte($to, $body, $mediaUrl);
-        } elseif ($provider === 'meta') {
-            $this->sendViaMeta($to, $body, $mediaUrl);
-        } else {
-            $this->sendViaTwilio($to, $body, $mediaUrl);
+            return $this->sendViaFonnte($to, $body, $mediaUrl);
         }
+        if ($provider === 'meta') {
+            return $this->sendViaMeta($to, $body, $mediaUrl);
+        }
+
+        $this->sendViaTwilio($to, $body, $mediaUrl);
+
+        return true;
     }
 
-    private function sendViaFonnte(string $to, string $body, ?string $mediaUrl = null): void
+    private function sendViaFonnte(string $to, string $body, ?string $mediaUrl = null): bool
     {
         // Fonnte's "target" is the bare number (62xxx), no whatsapp:/+ prefix —
         // same normalized $to format every provider's send method receives.
@@ -2021,18 +2028,26 @@ Balas dalam format JSON:
                 ->retry(2, 500, fn ($e) => $e instanceof ConnectionException)
                 ->post('https://api.fonnte.com/send', $payload);
 
-            if (! $response->successful()) {
+            // Fonnte also answers HTTP 200 with {"status": false, "reason": …}
+            // when it did not send (device disconnected, invalid target…).
+            if (! $response->successful() || $response->json('status') === false) {
                 Log::error('Fonnte send failed', [
                     'to' => $target,
                     'status' => $response->status(),
                     'body' => $response->body(),
                 ]);
+
+                return false;
             }
+
+            return true;
         } catch (ConnectionException $e) {
             Log::error('Fonnte send failed: connection error after retry', [
                 'to' => $target,
                 'error' => $e->getMessage(),
             ]);
+
+            return false;
         }
     }
 
@@ -2088,7 +2103,7 @@ Balas dalam format JSON:
         return $chunks ?: [$body];
     }
 
-    private function sendViaMeta(string $to, string $body, ?string $mediaUrl = null): void
+    private function sendViaMeta(string $to, string $body, ?string $mediaUrl = null): bool
     {
         $phone = preg_replace('/^whatsapp:\+?/', '', $to);
         $phoneNumberId = env('META_PHONE_NUMBER_ID');
@@ -2108,8 +2123,9 @@ Balas dalam format JSON:
             $payload['text'] = ['body' => $body];
         }
 
-        Http::withToken($accessToken)
-            ->post("https://graph.facebook.com/v18.0/{$phoneNumberId}/messages", $payload);
+        return Http::withToken($accessToken)
+            ->post("https://graph.facebook.com/v18.0/{$phoneNumberId}/messages", $payload)
+            ->successful();
     }
 
     // ─── Incoming message parsers ─────────────────────────────────────────────
@@ -2208,6 +2224,11 @@ Balas dalam format JSON:
             return null;
         }
 
+        // A file named "Screenshot ….png" is a photo even when its URL has no extension.
+        if (in_array(strtolower(pathinfo(trim((string) $request->input('filename', '')), PATHINFO_EXTENSION)), self::IMAGE_EXTENSIONS, true)) {
+            return null;
+        }
+
         foreach (self::FONNTE_MEDIA_FIELDS as $field) {
             $value = $request->input($field);
             if (! is_string($value) || ! str_contains($value, 'http')) {
@@ -2223,29 +2244,42 @@ Balas dalam format JSON:
     }
 
     /**
-     * First http(s) URL in the Fonnte media fields when the message is a
-     * photo: Fonnte's "type" field says "image", or — when no type is sent —
-     * the extension is a photo format.
+     * Reference of a photo: the first http(s) URL in the Fonnte media fields
+     * when Fonnte's "type" field says "image", or — no type, or a "document"
+     * (a screenshot sent as a file) — the file is a photo format going by the
+     * "extension" field, the URL or the "filename" field. Without any URL
+     * the file name is the reference. Null for anything else.
      */
     private function findFonnteImageUrl(Request $request): ?string
     {
         $type = strtolower(trim((string) $request->input('type', '')));
-        if ($type !== '' && $type !== 'image') {
+        if (! in_array($type, ['', 'image', 'document'], true)) {
             return null;
         }
 
-        foreach (self::FONNTE_MEDIA_FIELDS as $field) {
-            $value = $request->input($field);
-            if (! is_string($value) || ! str_contains($value, 'http')) {
-                continue;
-            }
+        $url = collect(self::FONNTE_MEDIA_FIELDS)
+            ->map(fn (string $field) => $request->input($field))
+            ->first(fn ($value) => is_string($value) && str_contains($value, 'http'));
+        $filename = trim((string) $request->input('filename', ''));
 
-            return ($type === 'image' || in_array($this->fonnteMediaExtension($request, $value), self::IMAGE_EXTENSIONS, true))
-                ? $value
-                : null;
+        $extension = $url !== null ? $this->fonnteMediaExtension($request, $url) : null;
+        if ($extension === null && $filename !== '') {
+            $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION)) ?: null;
+        }
+        if ($extension === null) {
+            $extension = strtolower(ltrim(trim((string) $request->input('extension', '')), '.')) ?: null;
         }
 
-        return null;
+        $isImage = $type === 'image' || in_array($extension, self::IMAGE_EXTENSIONS, true);
+        if (! $isImage) {
+            return null;
+        }
+
+        if ($url !== null) {
+            return $url;
+        }
+
+        return $filename !== '' ? 'fonnte-file:'.$filename : null;
     }
 
     /**
@@ -2280,7 +2314,10 @@ Balas dalam format JSON:
 
         $proofKey = 'whatsapp:transfer-proof:'.sha1($imageUrl);
         if (! Cache::add($proofKey, $sale->sale_id, now()->addDays(30))) {
+            // Already noted (and the owner already pinged): nothing is
+            // recorded again, but the customer still gets the confirmation.
             Log::info('Transfer proof already recorded, ignoring duplicate', ['from' => $from, 'sale_id' => $sale->sale_id]);
+            $this->sendMessage($from, self::TRANSFER_PROOF_REPLY);
 
             return true;
         }
@@ -2296,12 +2333,16 @@ Balas dalam format JSON:
             throw $e;
         }
 
-        $this->sendMessage($from, self::TRANSFER_PROOF_REPLY);
-
+        // The note on the sale (shown on the dashboard) is the record; the
+        // owner's WhatsApp ping is best-effort and never changes the reply.
         $owner = trim((string) config('services.shop.owner_whatsapp'));
-        if ($owner !== '') {
-            $this->sendMessage($owner, "Bukti transfer masuk dari {$digits} untuk invoice {$invoiceNo}.");
+        if ($owner === '') {
+            Log::warning('Transfer proof: owner not notified, SHOP_OWNER_WHATSAPP is empty', ['from' => $from, 'sale_id' => $sale->sale_id]);
+        } elseif (! $this->sendMessage($owner, "Bukti transfer masuk dari {$digits} untuk invoice {$invoiceNo}.")) {
+            Log::warning('Transfer proof: owner notification failed', ['from' => $from, 'sale_id' => $sale->sale_id]);
         }
+
+        $this->sendMessage($from, self::TRANSFER_PROOF_REPLY);
 
         return true;
     }

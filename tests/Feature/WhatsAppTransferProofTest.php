@@ -10,7 +10,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use OpenAI\Laravel\Facades\OpenAI;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -29,9 +31,16 @@ class WhatsAppTransferProofTest extends TestCase
 
     private const PHOTO_URL = 'https://files.fonnte.test/media/bukti1.jpg';
 
-    private const PROOF_REPLY = 'Bukti transfer diterima. Admin akan memeriksa dan mengonfirmasi pesanan Anda. Terima kasih 🙏';
+    private const PROOF_REPLY = 'Terima kasih kak 🙏 Bukti transfer akan diperiksa oleh pemilik toko. Pesanan akan diproses setelah pembayaran dikonfirmasi.';
 
     private const UNSUPPORTED_REPLY = 'Maaf, saya hanya bisa membaca pesan teks atau voice note. Silakan ketik produk yang ingin dipesan ya 🙏';
+
+    private const OWNER = '6289900000000';
+
+    /**
+     * When true, Fonnte answers a send to the owner with HTTP 200 + status false.
+     */
+    private bool $ownerSendFails = false;
 
     protected function setUp(): void
     {
@@ -40,7 +49,7 @@ class WhatsAppTransferProofTest extends TestCase
         config([
             'services.fonnte.token' => 'test-fonnte-token',
             'services.whatsapp.webhook_secret' => 'test-webhook-secret',
-            'services.shop.owner_whatsapp' => '',
+            'services.shop.owner_whatsapp' => self::OWNER,
         ]);
 
         putenv('WHATSAPP_PROVIDER=fonnte');
@@ -48,7 +57,9 @@ class WhatsAppTransferProofTest extends TestCase
         $_SERVER['WHATSAPP_PROVIDER'] = 'fonnte';
 
         Http::fake([
-            'api.fonnte.com/*' => Http::response(['status' => true, 'detail' => 'success'], 200),
+            'api.fonnte.com/*' => fn (HttpRequest $request) => $this->ownerSendFails && $request['target'] === self::OWNER
+                ? Http::response(['status' => false, 'reason' => 'device disconnected'], 200)
+                : Http::response(['status' => true, 'detail' => 'success'], 200),
             'files.fonnte.test/*' => Http::response('jpeg-bytes', 200),
         ]);
 
@@ -191,29 +202,160 @@ class WhatsAppTransferProofTest extends TestCase
         $this->sendPhoto();
 
         $this->assertSame(1, substr_count((string) $sale->fresh()->notes, 'Bukti transfer dikirim'));
-        $this->assertCount(1, $this->sentTo(self::SENDER));
+        // Noted once, but the customer gets the confirmation both times.
+        $this->assertSame([self::PROOF_REPLY, self::PROOF_REPLY], array_column($this->sentTo(self::SENDER), 'message'));
     }
 
     public function test_owner_is_notified_once_when_owner_number_is_configured(): void
     {
-        config(['services.shop.owner_whatsapp' => '6289900000000']);
+        $sale = $this->sale('Transfer Bank');
+
+        $this->sendPhoto();
+        $this->sendPhoto(); // duplicate webhook
+
+        $invoice = 'INV-'.str_pad((string) $sale->sale_id, 6, '0', STR_PAD_LEFT);
+        $this->assertSame(
+            [['target' => self::OWNER, 'message' => "Bukti transfer masuk dari 6281234567890 untuk invoice {$invoice}."]],
+            $this->sentTo(self::OWNER)
+        );
+    }
+
+    public function test_empty_owner_number_still_notes_the_proof_and_confirms_to_the_customer(): void
+    {
+        config(['services.shop.owner_whatsapp' => '']);
+        Log::spy();
         $sale = $this->sale('Transfer Bank');
 
         $this->sendPhoto();
 
-        $invoice = 'INV-'.str_pad((string) $sale->sale_id, 6, '0', STR_PAD_LEFT);
+        $this->assertSame([['target' => self::SENDER, 'message' => self::PROOF_REPLY]], $this->sentTo(self::SENDER));
         $this->assertSame(
-            [['target' => '6289900000000', 'message' => "Bukti transfer masuk dari 6281234567890 untuk invoice {$invoice}."]],
-            $this->sentTo('6289900000000')
+            "Pesanan via WhatsApp (whatsapp:+6281234567890)\nBukti transfer dikirim 28/10/2026 14:05 WIB",
+            $sale->fresh()->notes
         );
+        Http::assertSentCount(1); // only the reply to the customer
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => str_contains($message, 'SHOP_OWNER_WHATSAPP is empty'))->once();
+        Log::shouldNotHaveReceived('error');
     }
 
-    public function test_owner_is_not_notified_when_owner_number_is_empty(): void
+    public function test_failed_owner_notification_still_notes_the_proof_and_confirms_to_the_customer(): void
     {
-        $this->sale('Transfer Bank');
+        Log::spy();
+        $sale = $this->sale('Transfer Bank');
+        $this->ownerSendFails = true;
 
         $this->sendPhoto();
 
-        Http::assertSentCount(1); // only the reply to the customer
+        $this->assertSame([['target' => self::SENDER, 'message' => self::PROOF_REPLY]], $this->sentTo(self::SENDER));
+        $this->assertStringContainsString('Bukti transfer dikirim 28/10/2026 14:05 WIB', (string) $sale->fresh()->notes);
+        $this->assertCount(1, $this->sentTo(self::OWNER)); // tried once
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => str_contains($message, 'owner notification failed'))->once();
+
+        // The same photo again is still a duplicate: not noted twice, still confirmed.
+        $this->sendPhoto();
+
+        $this->assertSame(1, substr_count((string) $sale->fresh()->notes, 'Bukti transfer dikirim'));
+        $this->assertSame([self::PROOF_REPLY, self::PROOF_REPLY], array_column($this->sentTo(self::SENDER), 'message'));
+        $this->assertCount(1, $this->sentTo(self::OWNER));
+    }
+
+    public function test_proof_note_is_visible_on_the_order_dashboard(): void
+    {
+        $sale = $this->sale('Transfer Bank');
+
+        $this->sendPhoto();
+
+        $this->actingAs(User::findOrFail($sale->user_id))
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('INV-'.str_pad((string) $sale->sale_id, 3, '0', STR_PAD_LEFT))
+            ->assertSee('Bukti transfer dikirim 28/10/2026 14:05 WIB');
+    }
+
+    // ─── Bukti transfer dikirim sebagai file/dokumen ───────────────────────
+
+    /**
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function imageDocuments(): array
+    {
+        return [
+            'type document + extension png' => ['https://files.fonnte.test/media/doc1.png', ['type' => 'document', 'extension' => 'png', 'filename' => 'Screenshot 2026-11-29 101500.png']],
+            'type document, png only in filename' => ['https://files.fonnte.test/media/doc2', ['type' => 'document', 'filename' => 'Screenshot 2026-11-29 101500.png']],
+            'no type, png only in filename' => ['https://files.fonnte.test/media/doc3', ['filename' => 'Screenshot 2026-11-29 101500.png']],
+            'type document + jpeg' => ['https://files.fonnte.test/media/doc4.jpeg', ['type' => 'document', 'extension' => 'jpeg']],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    #[DataProvider('imageDocuments')]
+    public function test_image_sent_as_document_with_pending_transfer_order_is_a_transfer_proof(string $url, array $extra): void
+    {
+        $sale = $this->sale('Transfer Bank');
+
+        $this->sendPhoto($url, $extra);
+
+        $this->assertSame([['target' => self::SENDER, 'message' => self::PROOF_REPLY]], $this->sentTo(self::SENDER));
+        $this->assertStringContainsString('Bukti transfer dikirim 28/10/2026 14:05 WIB', (string) $sale->fresh()->notes);
+        $this->assertCount(1, $this->sentTo(self::OWNER));
+        // Never downloaded, never sent to Whisper/GPT.
+        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'files.fonnte.test'));
+        OpenAI::assertNothingSent();
+    }
+
+    public function test_image_document_without_url_uses_the_file_name(): void
+    {
+        $sale = $this->sale('Transfer Bank');
+
+        $this->sendPhoto('', ['type' => 'document', 'filename' => 'Screenshot 2026-11-29 101500.png']);
+        $this->sendPhoto('', ['type' => 'document', 'filename' => 'Screenshot 2026-11-29 101500.png']);
+
+        $this->assertSame([self::PROOF_REPLY, self::PROOF_REPLY], array_column($this->sentTo(self::SENDER), 'message'));
+        $this->assertSame(1, substr_count((string) $sale->fresh()->notes, 'Bukti transfer dikirim'));
+    }
+
+    public function test_same_document_sent_twice_is_noted_only_once(): void
+    {
+        $sale = $this->sale('Transfer Bank');
+        $document = ['type' => 'document', 'extension' => 'png', 'filename' => 'Screenshot.png'];
+
+        $this->sendPhoto('https://files.fonnte.test/media/doc1.png', $document);
+        $this->sendPhoto('https://files.fonnte.test/media/doc1.png', $document);
+
+        $this->assertSame(1, substr_count((string) $sale->fresh()->notes, 'Bukti transfer dikirim'));
+        $this->assertSame([self::PROOF_REPLY, self::PROOF_REPLY], array_column($this->sentTo(self::SENDER), 'message'));
+        $this->assertCount(1, $this->sentTo(self::OWNER));
+    }
+
+    public function test_image_document_without_pending_transfer_order_gets_old_reply(): void
+    {
+        $this->sale('Bayar di Toko');
+
+        $this->sendPhoto('https://files.fonnte.test/media/doc1.png', ['type' => 'document', 'extension' => 'png', 'filename' => 'Screenshot.png']);
+
+        $this->assertSame(self::UNSUPPORTED_REPLY, $this->sentTo(self::SENDER)[0]['message']);
+        $this->assertCount(0, $this->sentTo(self::OWNER));
+    }
+
+    public function test_non_image_document_keeps_old_reply_even_with_pending_transfer_order(): void
+    {
+        $sale = $this->sale('Transfer Bank');
+
+        $this->sendPhoto('https://files.fonnte.test/media/nota.pdf', ['type' => 'document', 'extension' => 'pdf', 'filename' => 'nota.pdf']);
+
+        $this->assertSame(self::UNSUPPORTED_REPLY, $this->sentTo(self::SENDER)[0]['message']);
+        $this->assertStringNotContainsString('Bukti transfer', (string) $sale->fresh()->notes);
+        $this->assertCount(0, $this->sentTo(self::OWNER));
+    }
+
+    public function test_video_keeps_old_reply_even_with_pending_transfer_order(): void
+    {
+        $this->sale('Transfer Bank');
+
+        $this->sendPhoto('https://files.fonnte.test/media/clip.mp4', ['type' => 'video', 'extension' => 'mp4']);
+
+        $this->assertSame(self::UNSUPPORTED_REPLY, $this->sentTo(self::SENDER)[0]['message']);
     }
 }

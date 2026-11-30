@@ -49,6 +49,39 @@ class DashboardTest extends TestCase
             ->assertSee(':aria-expanded="sidebarOpen.toString()"', false);
     }
 
+    public function test_sidebar_shows_pengiriman_once_under_penjualan_with_badge_and_active_state(): void
+    {
+        $role = Role::create(['role_name' => 'Pemilik']);
+        $user = User::create([
+            'name' => 'Pemilik Test',
+            'email' => 'pemilik@test.com',
+            'password' => bcrypt('password'),
+            'role_id' => $role->id,
+        ]);
+        Sale::create([
+            'user_id' => $user->id,
+            'sale_date' => now()->toDateString(),
+            'payment_method' => 'Transfer Bank',
+            'payment_status' => 'Belum Bayar',
+            'total_amount' => 10000,
+            'is_new' => true,
+        ]);
+
+        $html = $this->actingAs($user)->get(route('pengiriman.index'))->assertOk()->getContent();
+        $sidebar = substr($html, strpos($html, 'id="admin-sidebar"'));
+        $link = 'href="'.route('pengiriman.index').'"';
+
+        $this->assertSame(1, substr_count($sidebar, $link));
+
+        $penjualanGroup = strpos($sidebar, '>Penjualan</p>');
+        $keuanganGroup = strpos($sidebar, '>Keuangan</p>');
+        $pengirimanLink = strpos($sidebar, $link);
+        $this->assertTrue($penjualanGroup < $pengirimanLink && $pengirimanLink < $keuanganGroup);
+
+        $this->assertMatchesRegularExpression('/bg-red-500[^>]*>\s*1\s*<\/span>/', $sidebar);
+        $this->assertMatchesRegularExpression('/'.preg_quote($link, '/').'[^>]*\sbg-slate-100/', $sidebar);
+    }
+
     public function test_pembeli_cannot_view_dashboard()
     {
         $role = Role::create(['role_name' => 'Pembeli']);

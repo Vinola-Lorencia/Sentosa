@@ -112,8 +112,8 @@ class SaleController extends Controller
                     $product->save();
                 }
 
-                // Buat receivable kalau Belum Bayar
-                if ($request->payment_status === 'Belum Bayar') {
+                // Buat receivable kalau Belum Bayar dan memang ada tagihan
+                if ($request->payment_status === 'Belum Bayar' && $totalAmount > 0) {
                     $receivable = new Receivable;
                     $receivable->sale_id = $sale->sale_id;
                     $receivable->customer_id = $sale->customer_id;
@@ -307,6 +307,9 @@ class SaleController extends Controller
             'discount' => 'required|array',
             'discount.*' => 'required|numeric|min:0|max:100',
             'due_date' => 'nullable|date',
+        ], [
+            'product_id.required' => 'Penjualan harus berisi minimal satu barang. Jika semua barang dibatalkan, hapus penjualan ini.',
+            'product_id.min' => 'Penjualan harus berisi minimal satu barang. Jika semua barang dibatalkan, hapus penjualan ini.',
         ]);
 
         try {
@@ -379,15 +382,24 @@ class SaleController extends Controller
                 $sale->notes = $request->notes;
                 $sale->save();
 
-                // Update receivable
+                // Update receivable: the amount still owed is the new total
+                // minus what was already paid. No new receivable for nothing
+                // owed; an existing one is kept (with its payment history).
                 if ($request->payment_status === 'Belum Bayar') {
-                    $receivable = $sale->receivable ?? new Receivable;
-                    $receivable->sale_id = $sale->sale_id;
-                    $receivable->customer_id = $sale->customer_id;
-                    $receivable->due_date = $request->due_date;
-                    $receivable->amount = $totalAmount;
-                    $receivable->status = 'Unpaid';
-                    $receivable->save();
+                    $paidAmount = (float) ($sale->receivable?->paid_amount ?? 0);
+                    $remainingAmount = max(0, $totalAmount - $paidAmount);
+
+                    if ($sale->receivable || $remainingAmount > 0) {
+                        $receivable = $sale->receivable ?? new Receivable;
+                        $receivable->sale_id = $sale->sale_id;
+                        $receivable->customer_id = $sale->customer_id;
+                        $receivable->due_date = $request->due_date;
+                        $receivable->amount = $totalAmount;
+                        $receivable->paid_amount = $paidAmount;
+                        $receivable->remaining_amount = $remainingAmount;
+                        $receivable->status = $remainingAmount > 0 ? 'Unpaid' : 'Paid';
+                        $receivable->save();
+                    }
                 } else {
                     if ($sale->receivable) {
                         $sale->receivable->status = 'Paid';

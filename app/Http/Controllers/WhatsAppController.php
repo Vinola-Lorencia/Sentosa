@@ -184,6 +184,11 @@ class WhatsAppController extends Controller
             return response('Forbidden', 403);
         }
 
+        // Per message: the controller instance can be reused between
+        // requests (route-cached), so refusals of an earlier message must
+        // not leak into this one.
+        $this->refusedProductIds = [];
+
         [$from, $body] = $this->parseIncoming($request);
 
         if ($from === null) {
@@ -310,6 +315,16 @@ class WhatsAppController extends Controller
                 }
                 // Not a confirmation — fall through to intent detection
                 // (allows customer to ask questions or add more items)
+            }
+
+            // ── Priority 1c.3: several commands in one message ────────────────────
+            // "basi tutup bulat 666 1 lusin, baskom tidak jd": each clause on
+            // its own (accept / decline an offer, remove, add); a cancel word
+            // only applies to its own clause.
+            if (! $handled && (empty($session->pending_clarification) || $this->isRemovalPending($session))
+                && ($clauseReply = $this->handleMultiClauseMessage($body, $refusedOffer, $session)) !== null) {
+                $reply = $clauseReply;
+                $handled = true;
             }
 
             // ── Priority 1c.4: answer to a stock-refusal offer ────────────────────
@@ -1760,13 +1775,6 @@ Balas dalam format JSON:
         return is_array($offer) && ! empty($offer['product_ids']) ? $offer : null;
     }
 
-    /**
-     * Reply to a stock-refusal offer, or null when the message isn't one (no
-     * "ya"/quantity, a "tidak", several quantities, or only other product
-     * names) so the normal flow handles it.
-     *
-     * @param  array{product_ids: list<int>, qty: ?float, unit: ?string}  $offer
-     */
     // ─── Removing one item / cancelling the order ─────────────────────────────
 
     /**
@@ -1791,7 +1799,10 @@ Balas dalam format JSON:
      */
     private const UNDECIDED_CANCEL_PHRASES = [
         'tidak jadi', 'tdk jadi', 'tak jadi', 'gak jadi', 'ga jadi', 'gk jadi', 'g jadi', 'nggak jadi', 'ngga jadi',
-        'enggak jadi', 'engga jadi', 'tidak jd', 'tdk jd', 'gak jd', 'ga jd', 'gk jd', 'gajadi', 'gakjadi', 'gkjadi',
+        'enggak jadi', 'engga jadi', 'tidak jd', 'tdk jd', 'gak jd', 'ga jd', 'gk jd', 'nggak jd', 'ngga jd',
+        'gajadi', 'gakjadi', 'gkjadi',
+        'tidak usah', 'tdk usah', 'gak usah', 'ga usah', 'gk usah', 'g usah', 'nggak usah', 'ngga usah', 'enggak usah',
+        'gausah', 'gakusah', 'gkusah',
     ];
 
     /**
@@ -1833,7 +1844,21 @@ Balas dalam format JSON:
      */
     private function parseCartRemoval(string $body): ?array
     {
-        $text = ' '.mb_strtolower(trim($body)).' ';
+        $clause = $this->analyzeClause($body);
+
+        return $clause['cancel'] ? ['cancel_all' => $clause['cancel_all'], 'whole_order' => $clause['whole_order'], 'names' => $clause['names']] : null;
+    }
+
+    /**
+     * One clause of a message ("basi tutup bulat 666 1 lusin", "baskom tidak
+     * jd"): whether it cancels/removes, the first quantity + unit, whether it
+     * says yes, and the remaining (product) words.
+     *
+     * @return array{text: string, cancel: bool, cancel_all: bool, whole_order: bool, approving: bool, qty: ?float, unit: ?string, names: list<string>}
+     */
+    private function analyzeClause(string $clause): array
+    {
+        $text = ' '.mb_strtolower(trim($clause)).' ';
         $text = preg_replace('/\b(dari|di|dr)\s+keranjang\b/u', ' ', $text);
 
         $undecided = false;
@@ -1846,19 +1871,27 @@ Balas dalam format JSON:
         }
 
         // "ga jadi 1 lusin": a quantity is never part of the product name.
-        preg_match_all('/(?<![\p{L}\p{N}])\d+(?:[.,]\d+)?\s*(\p{L}+)/u', $text, $quantities, PREG_SET_ORDER);
+        $qty = null;
+        $unit = null;
+        preg_match_all('/(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)?)\s*(\p{L}+)/u', $text, $quantities, PREG_SET_ORDER);
         foreach ($quantities as $quantity) {
             // "baskom 123 kak": a filler is never a unit, even when it is one
             // letter away from one ("kak" ~ "pak").
-            $isFiller = in_array($quantity[1], self::FILLER_WORDS, true) || in_array($quantity[1], self::REMOVAL_STOP_WORDS, true);
-            if (! $isFiller && in_array($this->normalizeUnit($quantity[1]), self::QUANTITY_UNITS, true)) {
+            $isFiller = in_array($quantity[2], self::FILLER_WORDS, true) || in_array($quantity[2], self::REMOVAL_STOP_WORDS, true);
+            $normalizedUnit = $this->normalizeUnit($quantity[2]);
+            if (! $isFiller && in_array($normalizedUnit, self::QUANTITY_UNITS, true)) {
                 $text = str_replace($quantity[0], ' ', $text);
+                if ($qty === null) {
+                    $qty = (float) str_replace(',', '.', $quantity[1]);
+                    $unit = $normalizedUnit;
+                }
             }
         }
 
         $cancelAll = false;
         $remove = false;
         $wholeOrder = false;
+        $approving = false;
         $names = [];
         foreach (preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
             if (in_array($word, self::CANCEL_ALL_WORDS, true)) {
@@ -1867,17 +1900,24 @@ Balas dalam format JSON:
                 $remove = true;
             } elseif (in_array($word, self::WHOLE_ORDER_WORDS, true)) {
                 $wholeOrder = true;
+            } elseif (in_array($word, self::APPROVAL_WORDS, true)) {
+                $approving = true;
             } elseif (! in_array($word, self::FILLER_WORDS, true) && ! in_array($word, self::ORDER_VERBS, true)
-                && ! in_array($word, self::REMOVAL_STOP_WORDS, true)) {
+                && ! in_array($word, self::REMOVAL_STOP_WORDS, true) && ! in_array($word, self::OFFER_LINK_WORDS, true)) {
                 $names[] = $word;
             }
         }
 
-        if (! $undecided && ! $cancelAll && ! $remove) {
-            return null;
-        }
-
-        return ['cancel_all' => $cancelAll, 'whole_order' => $wholeOrder, 'names' => $names];
+        return [
+            'text' => trim($clause),
+            'cancel' => $undecided || $cancelAll || $remove,
+            'cancel_all' => $cancelAll,
+            'whole_order' => $wholeOrder,
+            'approving' => $approving,
+            'qty' => $qty,
+            'unit' => $unit,
+            'names' => $names,
+        ];
     }
 
     /**
@@ -1907,6 +1947,186 @@ Balas dalam format JSON:
         }
 
         return $matches;
+    }
+
+    /**
+     * A message split on commas, ";", new lines, "dan", "lalu" and "sama"
+     * ("basi tutup bulat 666 1 lusin, baskom tidak jd" → two clauses). A
+     * comma between digits ("1,5 lusin") is a decimal, not a separator.
+     *
+     * @return list<string>
+     */
+    private function splitClauses(string $body): array
+    {
+        $parts = preg_split('/\s*(?:;|\n|(?<!\d),|,(?!\d)|(?<![\p{L}\p{N}])(?:dan|lalu|sama)(?![\p{L}\p{N}]))\s*/u', trim($body)) ?: [];
+
+        return array_values(array_filter(array_map('trim', $parts), fn (string $part) => preg_match('/[\p{L}\p{N}]/u', $part) === 1));
+    }
+
+    /**
+     * The one offered (stock-refused) product every word of a clause points
+     * to — offered products are matched before the cart, so "baskom" right
+     * after an offer for "baskom 123" means that one, not BASKOM JERMAN 86
+     * already in the cart.
+     *
+     * @param  list<string>  $names
+     */
+    private function offeredProductFor(array $names, Collection $offeredProducts): ?Product
+    {
+        if ($names === []) {
+            return null;
+        }
+
+        $hits = $offeredProducts->filter(
+            fn (Product $product) => collect($names)->every(fn (string $token) => $this->offerTokenMatchesProduct($token, $product))
+        );
+
+        return $hits->count() === 1 ? $hits->first() : null;
+    }
+
+    /**
+     * Messages mixing several commands, or declining one offered product
+     * (Priority 1c.3): every clause is handled on its own, so a cancel word
+     * only applies to its own clause and product words are never joined
+     * across clauses. Returns null for anything else (old flow unchanged:
+     * "tidak jadi", "konokan 013 tidak jadi", "1 lusin", "ga jadi 1 lusin").
+     *
+     * @param  array{product_ids: list<int>, qty: ?float, unit: ?string}|null  $offer
+     */
+    private function handleMultiClauseMessage(string $body, ?array $offer, WhatsAppSession $session): ?string
+    {
+        $clauses = array_map(fn (string $clause) => $this->analyzeClause($clause), $this->splitClauses($body));
+        if (! collect($clauses)->contains(fn (array $clause) => $clause['cancel'])) {
+            return null;
+        }
+
+        $offerIds = array_map('intval', $offer['product_ids'] ?? []);
+        $offeredProducts = $offerIds === [] ? collect() : Product::whereIn('id', $offerIds)->get()
+            ->sortBy(fn (Product $p) => array_search($p->id, $offerIds))
+            ->values();
+
+        // One clause: only "decline one offered product" is new here.
+        if (count($clauses) === 1 && $this->offeredProductFor($clauses[0]['names'], $offeredProducts) === null) {
+            return null;
+        }
+
+        if ($this->isRemovalPending($session)) {
+            $session->pending_clarification = null;
+        }
+
+        $cart = array_values($session->cart ?? []);
+        $notes = [];
+        $bulkItems = [];
+        $handledOfferIds = [];
+        $quantityOnlyClause = null;
+
+        foreach ($clauses as $clause) {
+            $offered = $this->offeredProductFor($clause['names'], $offeredProducts);
+
+            if ($offered !== null && $clause['cancel']) {
+                $handledOfferIds[] = $offered->id;
+                $notes[] = "❌ {$offered->product_name} tidak jadi dipesan.";
+
+                continue;
+            }
+
+            if ($offered !== null && ($clause['qty'] !== null || $clause['approving'])) {
+                $handledOfferIds[] = $offered->id;
+                $applied = $this->refusedOfferQuantity($offered, $clause['qty'] ?? $offer['qty'] ?? null, $clause['qty'] !== null ? $clause['unit'] : ($offer['unit'] ?? null));
+                if ($applied === null) {
+                    $notes[] = "Maaf kak, stok {$offered->product_name} sudah habis.";
+                } else {
+                    $bulkItems[] = ['item' => $offered->product_name] + $applied;
+                }
+
+                continue;
+            }
+
+            if ($clause['names'] === [] && ! $clause['cancel'] && $clause['qty'] !== null && $offeredProducts->isNotEmpty()) {
+                // "1 lusin" next to other clauses: the offered products left.
+                $quantityOnlyClause = $clause;
+
+                continue;
+            }
+
+            if ($clause['cancel'] && $clause['names'] === [] && ($clause['cancel_all'] || $clause['whole_order'])) {
+                $cart = [];
+                $notes[] = 'Pesanan sebelumnya dibatalkan.';
+
+                continue;
+            }
+
+            if ($clause['cancel'] && $clause['names'] !== []) {
+                $matches = $this->cartItemsMatching($clause['names'], $cart);
+                $named = implode(' ', $clause['names']);
+
+                if (count($matches) === 1) {
+                    $notes[] = "✅ {$cart[$matches[0]]['product_name']} dihapus dari keranjang.";
+                    unset($cart[$matches[0]]);
+                    $cart = array_values($cart);
+
+                    continue;
+                }
+                if (count($matches) > 1) {
+                    $options = implode(', ', array_map(fn (int $index) => $cart[$index]['product_name'], $matches));
+                    $notes[] = "❓ Ada beberapa barang yang cocok dengan *{$named}*: {$options}. Ketik nama lengkapnya untuk menghapus.";
+
+                    continue;
+                }
+                if (preg_match('/\d/', $named) === 1 || $this->searchProduct($named)->isNotEmpty()) {
+                    $notes[] = "Barang *{$named}* tidak ada di keranjang.";
+
+                    continue;
+                }
+            }
+
+            if (! $clause['cancel'] && $clause['names'] !== [] && $clause['qty'] !== null) {
+                $bulkItems[] = ['item' => implode(' ', $clause['names']), 'qty' => $clause['qty'], 'unit' => $clause['unit']];
+
+                continue;
+            }
+
+            $notes[] = "❓ Bagian *{$clause['text']}* belum kami pahami. Mau ditambahkan atau dihapus? Sebutkan nama barang beserta jumlahnya, contoh: *TOPLES JUMBO 2 lusin*.";
+        }
+
+        if ($quantityOnlyClause !== null) {
+            foreach ($offeredProducts->reject(fn (Product $p) => in_array($p->id, $handledOfferIds, true)) as $product) {
+                $handledOfferIds[] = $product->id;
+                if (($applied = $this->refusedOfferQuantity($product, $quantityOnlyClause['qty'], $quantityOnlyClause['unit'])) !== null) {
+                    $bulkItems[] = ['item' => $product->product_name] + $applied;
+                }
+            }
+        }
+
+        $session->cart = $cart;
+        if ($cart === []) {
+            $session->step = 'chat';
+        }
+        $session->save();
+
+        $reply = implode("\n", $notes);
+        if ($bulkItems !== []) {
+            // Same path as an accepted offer / bulk order: stock check, unit
+            // conversion, usual recap (a quantity above stock is refused
+            // again with a new offer).
+            $reply = trim($reply."\n\n".$this->handleBulkOrder($bulkItems, $session)[0]);
+        } elseif ($cart === []) {
+            $reply .= "\n\nKeranjang sekarang kosong. Silakan sebutkan produk yang ingin dipesan.";
+        } else {
+            $reply .= "\n\n".$this->formatCartSummary($cart)."\n\n".$this->cartFooter($session);
+        }
+
+        // Offered products this message did not answer stay on offer.
+        $stillOffered = $offeredProducts->reject(fn (Product $p) => in_array($p->id, $handledOfferIds, true));
+        if ($stillOffered->isNotEmpty()) {
+            $this->storeRefusedOffer($session->phone_number, array_values(array_unique(array_merge(
+                $stillOffered->pluck('id')->all(),
+                $this->refusedProductIds,
+            ))), $offer['qty'] ?? null, $offer['unit'] ?? null);
+            $reply .= "\n\nPenawaran untuk *".$stillOffered->pluck('product_name')->join(', ').'* masih berlaku — balas jumlahnya jika ingin memesan.';
+        }
+
+        return $reply;
     }
 
     private function isRemovalPending(WhatsAppSession $session): bool
@@ -2071,6 +2291,13 @@ Balas dalam format JSON:
         return "✅ {$removedName} dihapus dari keranjang.\n\n".$this->formatCartSummary($cart)."\n\n".$this->cartFooter($session);
     }
 
+    /**
+     * Reply to a stock-refusal offer, or null when the message isn't one (no
+     * "ya"/quantity, a "tidak", several quantities, or only other product
+     * names) so the normal flow handles it.
+     *
+     * @param  array{product_ids: list<int>, qty: ?float, unit: ?string}  $offer
+     */
     private function handleRefusedOfferReply(string $body, array $offer, WhatsAppSession $session): ?string
     {
         $ids = array_map('intval', $offer['product_ids']);

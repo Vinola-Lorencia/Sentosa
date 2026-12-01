@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\WhatsAppController;
 use App\Models\Product;
 use App\Models\WhatsAppSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -280,9 +281,14 @@ class WhatsAppRefusedOfferTest extends TestCase
 
         $reply = $this->send('ga jadi 1 lusin');
 
-        $this->assertSame('Pesanan dibatalkan. Ada yang bisa kami bantu lagi?', $reply);
-        $this->assertSame([], $this->currentSession()->cart);
-        OpenAI::assertSent(Chat::class, 1);
+        // Not an acceptance: the refused products stay out of the cart. "ga
+        // jadi" without a product no longer empties the cart — it asks
+        // whether to cancel everything or one item (WhatsAppCartRemovalTest).
+        $this->assertStringStartsWith(WhatsAppController::UNDECIDED_CANCEL_REPLY, $reply);
+        $this->assertNull($this->cartLine($this->basi));
+        $this->assertNull($this->cartLine($this->baskom));
+        $this->assertSame(['qty' => 1.0, 'unit' => 'Lusin'], $this->cartLine($this->ember));
+        OpenAI::assertSent(Chat::class, 0);
     }
 
     public function test_offer_only_answers_the_very_next_message(): void

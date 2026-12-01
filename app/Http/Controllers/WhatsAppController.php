@@ -324,6 +324,15 @@ class WhatsAppController extends Controller
                 }
             }
 
+            // ── Priority 1c.45: remove one item / cancel the order ────────────────
+            // "konokan 013 tidak jadi" removes only that cart item; "batal"
+            // cancels everything; "tidak jadi" alone asks which one. Also
+            // answers the "barang yang mana?" question asked here before.
+            if (! $handled && ($removalReply = $this->handleCartRemoval($body, $session)) !== null) {
+                $reply = $removalReply;
+                $handled = true;
+            }
+
             // ── Priority 1c.5: quantity-only follow-up ("pesan 2 lusin") ──────────
             // Refers to the product(s) the bot just showed; never sent to GPT,
             // which would otherwise extract the verb itself as a product name.
@@ -352,12 +361,7 @@ class WhatsAppController extends Controller
                 $bulkItems = $intent['bulk_items'] ?? [];
 
                 if ($mode === 'cancel') {
-                    $session->cart = [];
-                    $session->pending_clarification = null;
-                    $session->last_shown_products = null;
-                    $session->step = 'chat';
-                    $session->save();
-                    $reply = 'Pesanan dibatalkan. Ada yang bisa kami bantu lagi?';
+                    $reply = $this->cancelWholeOrder($session);
 
                 } elseif (($mode === 'done' || $mode === 'confirm') && $this->collectingStepPrompt($session) !== null) {
                     // Already confirmed and collecting name/address/payment — a
@@ -1763,6 +1767,310 @@ Balas dalam format JSON:
      *
      * @param  array{product_ids: list<int>, qty: ?float, unit: ?string}  $offer
      */
+    // ─── Removing one item / cancelling the order ─────────────────────────────
+
+    /**
+     * Cancel the whole order when no product is named ("batal", "cancel").
+     *
+     * @var list<string>
+     */
+    private const CANCEL_ALL_WORDS = ['batal', 'batalkan', 'dibatalkan', 'cancel', 'cancelkan', 'cancell'];
+
+    /**
+     * "Remove" words: with a product name they remove that one cart item.
+     *
+     * @var list<string>
+     */
+    private const REMOVE_WORDS = ['hapus', 'hapuskan', 'buang', 'delete', 'remove'];
+
+    /**
+     * "tidak jadi" phrases: with a product name they remove that item;
+     * alone it is unclear (the whole order or one item?), so the bot asks.
+     *
+     * @var list<string>
+     */
+    private const UNDECIDED_CANCEL_PHRASES = [
+        'tidak jadi', 'tdk jadi', 'tak jadi', 'gak jadi', 'ga jadi', 'gk jadi', 'g jadi', 'nggak jadi', 'ngga jadi',
+        'enggak jadi', 'engga jadi', 'tidak jd', 'tdk jd', 'gak jd', 'ga jd', 'gk jd', 'gajadi', 'gakjadi', 'gkjadi',
+    ];
+
+    /**
+     * Words that mean "the whole order" ("hapus semua", "tidak jadi pesanannya").
+     *
+     * @var list<string>
+     */
+    private const WHOLE_ORDER_WORDS = ['semua', 'semuanya', 'seluruh', 'seluruhnya', 'pesanan', 'pesananku', 'pesanannya', 'orderan', 'orderannya'];
+
+    /**
+     * Words around a removal request that are never part of a product name.
+     *
+     * @var list<string>
+     */
+    private const REMOVAL_STOP_WORDS = [
+        'itu', 'ini', 'saya', 'aku', 'sy', 'ku', 'gue', 'dulu', 'mohon', 'ingin', 'pengen', 'pengin', 'jadi', 'jd',
+        'nya', 'barang', 'item', 'produk', 'sudah', 'udah', 'kayaknya', 'sepertinya', 'aja', 'dari', 'di', 'dr',
+    ];
+
+    public const UNDECIDED_CANCEL_REPLY = 'Batalkan seluruh pesanan, atau hanya barang tertentu? Ketik nama barangnya untuk menghapus satu barang, atau ketik *batal* untuk membatalkan semua.';
+
+    private function cancelWholeOrder(WhatsAppSession $session): string
+    {
+        $session->cart = [];
+        $session->pending_clarification = null;
+        $session->last_shown_products = null;
+        $session->step = 'chat';
+        $session->save();
+
+        return 'Pesanan dibatalkan. Ada yang bisa kami bantu lagi?';
+    }
+
+    /**
+     * What a message asks to cancel, or null when it is no cancel/remove
+     * request at all. "names" are the words left after the cancel words and
+     * fillers — the product the customer refers to, if any.
+     *
+     * @return array{cancel_all: bool, whole_order: bool, names: list<string>}|null
+     */
+    private function parseCartRemoval(string $body): ?array
+    {
+        $text = ' '.mb_strtolower(trim($body)).' ';
+        $text = preg_replace('/\b(dari|di|dr)\s+keranjang\b/u', ' ', $text);
+
+        $undecided = false;
+        foreach (self::UNDECIDED_CANCEL_PHRASES as $phrase) {
+            $pattern = '/(?<![\p{L}\p{N}])'.str_replace(' ', '\s+', preg_quote($phrase, '/')).'(?![\p{L}\p{N}])/u';
+            if (preg_match($pattern, $text) === 1) {
+                $undecided = true;
+                $text = preg_replace($pattern, ' ', $text);
+            }
+        }
+
+        // "ga jadi 1 lusin": a quantity is never part of the product name.
+        preg_match_all('/(?<![\p{L}\p{N}])\d+(?:[.,]\d+)?\s*(\p{L}+)/u', $text, $quantities, PREG_SET_ORDER);
+        foreach ($quantities as $quantity) {
+            // "baskom 123 kak": a filler is never a unit, even when it is one
+            // letter away from one ("kak" ~ "pak").
+            $isFiller = in_array($quantity[1], self::FILLER_WORDS, true) || in_array($quantity[1], self::REMOVAL_STOP_WORDS, true);
+            if (! $isFiller && in_array($this->normalizeUnit($quantity[1]), self::QUANTITY_UNITS, true)) {
+                $text = str_replace($quantity[0], ' ', $text);
+            }
+        }
+
+        $cancelAll = false;
+        $remove = false;
+        $wholeOrder = false;
+        $names = [];
+        foreach (preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            if (in_array($word, self::CANCEL_ALL_WORDS, true)) {
+                $cancelAll = true;
+            } elseif (in_array($word, self::REMOVE_WORDS, true)) {
+                $remove = true;
+            } elseif (in_array($word, self::WHOLE_ORDER_WORDS, true)) {
+                $wholeOrder = true;
+            } elseif (! in_array($word, self::FILLER_WORDS, true) && ! in_array($word, self::ORDER_VERBS, true)
+                && ! in_array($word, self::REMOVAL_STOP_WORDS, true)) {
+                $names[] = $word;
+            }
+        }
+
+        if (! $undecided && ! $cancelAll && ! $remove) {
+            return null;
+        }
+
+        return ['cancel_all' => $cancelAll, 'whole_order' => $wholeOrder, 'names' => $names];
+    }
+
+    /**
+     * Indexes of the cart items whose name contains every typed word (each
+     * exact or a typo of a name word, see isTypoOf(): "konokan 013" →
+     * "KOBOKAN 013"; numbers must match exactly).
+     *
+     * @param  list<string>  $names
+     * @param  array<int, array<string, mixed>>  $cart
+     * @return list<int>
+     */
+    private function cartItemsMatching(array $names, array $cart): array
+    {
+        if ($names === []) {
+            return [];
+        }
+
+        $matches = [];
+        foreach (array_values($cart) as $index => $item) {
+            $itemWords = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower((string) $item['product_name']), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $allFound = collect($names)->every(
+                fn (string $typed) => collect($itemWords)->contains(fn (string $word) => $this->isTypoOf($typed, $word))
+            );
+            if ($allFound) {
+                $matches[] = $index;
+            }
+        }
+
+        return $matches;
+    }
+
+    private function isRemovalPending(WhatsAppSession $session): bool
+    {
+        return ($session->pending_clarification[0]['action'] ?? null) === 'remove';
+    }
+
+    /**
+     * Footer under a cart recap, the same one the cart inquiry uses.
+     */
+    private function cartFooter(WhatsAppSession $session): string
+    {
+        return $session->step === 'confirm_order'
+            ? 'Ketik *ya* untuk konfirmasi atau *batal* untuk membatalkan.'
+            : 'Ketik *selesai* jika sudah selesai berbelanja.';
+    }
+
+    /**
+     * Remove-one-item / cancel-order handling (Priority 1c.45). Returns the
+     * reply, or null to let the rest of the flow handle the message.
+     */
+    private function handleCartRemoval(string $body, WhatsAppSession $session): ?string
+    {
+        $cart = array_values($session->cart ?? []);
+        $parsed = $this->parseCartRemoval($body);
+        $removalPending = $this->isRemovalPending($session);
+
+        if ($cart === []) {
+            if ($removalPending) {
+                $session->pending_clarification = null;
+                $session->save();
+            }
+
+            // Nothing to remove: an empty-cart "batal" keeps the old (GPT) path.
+            return null;
+        }
+
+        if ($parsed === null) {
+            // Not a cancel request — maybe the answer to "barang yang mana?".
+            return $removalPending ? $this->resolveRemovalReply($body, $cart, $session) : null;
+        }
+
+        if ($parsed['names'] !== []) {
+            $matches = $this->cartItemsMatching($parsed['names'], $cart);
+
+            if (count($matches) === 1) {
+                return $this->removeCartItem($matches[0], $cart, $session);
+            }
+            if (count($matches) > 1) {
+                return $this->askWhichItemToRemove(implode(' ', $parsed['names']), $matches, $cart, $session);
+            }
+
+            // Named something that is not in the cart. Only treated as a
+            // product when it looks like one; otherwise the words were just
+            // chatter ("tidak jadi kayaknya") and handled as no name below.
+            $named = implode(' ', $parsed['names']);
+            if (preg_match('/\d/', $named) === 1 || $this->searchProduct($named)->isNotEmpty()) {
+                if ($removalPending) {
+                    $session->pending_clarification = null;
+                    $session->save();
+                }
+
+                return "Barang *{$named}* tidak ada di keranjang.\n\n".$this->formatCartSummary($cart)."\n\n".$this->cartFooter($session);
+            }
+        }
+
+        if ($parsed['cancel_all'] || $parsed['whole_order']) {
+            return $this->cancelWholeOrder($session);
+        }
+
+        // "tidak jadi" / "hapus" alone: whole order or one item? Ask, and
+        // read the next reply as a product name (or "batal").
+        $session->pending_clarification = [[
+            'action' => 'remove',
+            'original' => trim($body),
+            'options' => collect($cart)->map(fn ($item) => ['id' => $item['product_id'], 'name' => $item['product_name']])->all(),
+        ]];
+        $session->save();
+
+        return self::UNDECIDED_CANCEL_REPLY."\n\n".$this->formatCartSummary($cart);
+    }
+
+    /**
+     * The reply after "Barang yang mana?": a number (from the listed
+     * options) or a product name. Anything else ends the question and goes
+     * through the normal flow.
+     *
+     * @param  array<int, array<string, mixed>>  $cart
+     */
+    private function resolveRemovalReply(string $body, array $cart, WhatsAppSession $session): ?string
+    {
+        $options = $session->pending_clarification[0]['options'] ?? [];
+        $optionIds = array_map(fn ($option) => (int) $option['id'], $options);
+        $candidates = array_values(array_filter(
+            array_keys($cart),
+            fn (int $index) => in_array((int) $cart[$index]['product_id'], $optionIds, true)
+        ));
+
+        $matches = [];
+        if (preg_match('/^\s*(\d{1,2})\s*$/', $body, $number) === 1) {
+            $picked = $optionIds[(int) $number[1] - 1] ?? null;
+            $matches = array_values(array_filter($candidates, fn (int $index) => (int) $cart[$index]['product_id'] === $picked));
+        } else {
+            $names = $this->parseCartRemoval('hapus '.$body)['names'] ?? [];
+            $candidateCart = array_map(fn (int $index) => $cart[$index], $candidates);
+            $matches = array_map(fn (int $position) => $candidates[$position], $this->cartItemsMatching($names, $candidateCart));
+        }
+
+        if (count($matches) === 1) {
+            return $this->removeCartItem($matches[0], $cart, $session);
+        }
+        if (count($matches) > 1) {
+            return $this->askWhichItemToRemove(trim($body), $matches, $cart, $session);
+        }
+
+        $session->pending_clarification = null;
+        $session->save();
+
+        return null;
+    }
+
+    /**
+     * @param  list<int>  $matches
+     * @param  array<int, array<string, mixed>>  $cart
+     */
+    private function askWhichItemToRemove(string $typed, array $matches, array $cart, WhatsAppSession $session): string
+    {
+        $options = array_map(fn (int $index) => ['id' => $cart[$index]['product_id'], 'name' => $cart[$index]['product_name']], $matches);
+
+        $session->pending_clarification = [['action' => 'remove', 'original' => $typed, 'options' => $options]];
+        $session->save();
+
+        $list = collect($options)->values()->map(fn ($option, $i) => ($i + 1).". {$option['name']}")->join("\n");
+
+        return "Ada beberapa barang di keranjang yang cocok dengan *{$typed}*:\n{$list}\n\nBarang yang mana yang ingin dihapus? Balas dengan nomornya (contoh: *1*) atau nama lengkapnya.";
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $cart
+     */
+    private function removeCartItem(int $index, array $cart, WhatsAppSession $session): string
+    {
+        $removedName = $cart[$index]['product_name'];
+        unset($cart[$index]);
+        $cart = array_values($cart);
+
+        $session->cart = $cart;
+        if ($this->isRemovalPending($session)) {
+            $session->pending_clarification = null;
+        }
+
+        if ($cart === []) {
+            $session->pending_clarification = null;
+            $session->step = 'chat';
+            $session->save();
+
+            return "✅ {$removedName} dihapus dari keranjang.\n\nKeranjang sekarang kosong. Silakan sebutkan produk yang ingin dipesan.";
+        }
+
+        $session->save();
+
+        return "✅ {$removedName} dihapus dari keranjang.\n\n".$this->formatCartSummary($cart)."\n\n".$this->cartFooter($session);
+    }
+
     private function handleRefusedOfferReply(string $body, array $offer, WhatsAppSession $session): ?string
     {
         $ids = array_map('intval', $offer['product_ids']);

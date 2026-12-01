@@ -17,7 +17,7 @@ class DashboardController extends Controller
         $now = Carbon::now();
 
         // Summary Cards
-        $totalPenjualanBulanIni = Sale::whereMonth('sale_date', $now->month)
+        $totalPenjualanBulanIni = Sale::processed()->whereMonth('sale_date', $now->month)
             ->whereYear('sale_date', $now->year)
             ->sum('total_amount');
 
@@ -25,7 +25,7 @@ class DashboardController extends Controller
             ->whereYear('purchase_date', $now->year)
             ->sum('total_amount');
 
-        $totalPiutang = Receivable::where('status', 'Unpaid')
+        $totalPiutang = Receivable::ofProcessedSale()->where('status', 'Unpaid')
             ->sum('remaining_amount');
 
         $stokMenipis = Product::where('stock', '<', 10)->count();
@@ -37,7 +37,7 @@ class DashboardController extends Controller
         // (bukan lewat fungsi SQL seperti TO_CHAR) supaya query ini tetap
         // portable lintas driver DB (Postgres di produksi, SQLite di test).
         $enamBulanLalu = Carbon::now()->subMonths(5)->startOfMonth();
-        $penjualanPerBulan = Sale::where('sale_date', '>=', $enamBulanLalu)
+        $penjualanPerBulan = Sale::processed()->where('sale_date', '>=', $enamBulanLalu)
             ->get(['sale_date', 'total_amount'])
             ->groupBy(fn ($sale) => Carbon::parse($sale->sale_date)->format('Y-m'))
             ->map(fn ($group) => $group->sum('total_amount'));
@@ -53,7 +53,7 @@ class DashboardController extends Controller
         }
 
         // Piutang jatuh tempo
-        $piutangJatuhTempo = Receivable::with('customer', 'sale')
+        $piutangJatuhTempo = Receivable::ofProcessedSale()->with('customer', 'sale')
             ->where('status', 'Unpaid')
             ->whereNotNull('due_date')
             ->orderBy('due_date', 'asc')
@@ -61,7 +61,7 @@ class DashboardController extends Controller
             ->get();
 
         // Transaksi terakhir
-        $transaksiTerakhir = Sale::with('customer')
+        $transaksiTerakhir = Sale::processed()->with('customer')
             ->latest('sale_id')
             ->take(5)
             ->get();

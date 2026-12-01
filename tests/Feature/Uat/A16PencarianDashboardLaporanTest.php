@@ -61,14 +61,16 @@ class A16PencarianDashboardLaporanTest extends OwnerUatTestCase
 
         $response = $this->actingAs($this->pemilik)->get(route('dashboard'))->assertOk();
 
-        $this->assertEquals(110000, $response->viewData('totalPenjualanBulanIni')); // 30+50+20+10 rb
+        // The 20 rb order is still unprocessed (is_new): it is not a sale yet,
+        // and its receivable stays hidden until "Proses".
+        $this->assertEquals(90000, $response->viewData('totalPenjualanBulanIni')); // 30+50+10 rb
         $this->assertEquals(70000, $response->viewData('totalPembelianBulanIni'));
-        $this->assertEquals(15000, $response->viewData('totalPiutang'));
+        $this->assertEquals(0, $response->viewData('totalPiutang'));
         $this->assertSame(2, $response->viewData('stokMenipis'));
         $this->assertCount(1, $response->viewData('pesananBaru'));
 
         $grafik = collect($response->viewData('grafikPenjualan'))->pluck('total', 'bulan');
-        $this->assertEquals(110000, $grafik['Oct 2026']);
+        $this->assertEquals(90000, $grafik['Oct 2026']);
         $this->assertEquals(70000, $grafik['Sep 2026']);
     }
 

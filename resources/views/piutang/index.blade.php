@@ -18,21 +18,24 @@
             <div class="grid grid-cols-3 gap-4 mb-6">
                 <div class="bg-white rounded-lg shadow-sm p-4 border-l-4 border-red-500">
                     <p class="text-xs text-gray-500 uppercase font-medium">Total Piutang</p>
-                    <p class="text-xl font-bold text-gray-900 mt-1">
-                        Rp {{ number_format($piutang->where('status', 'Unpaid')->sum('amount'), 0, ',', '.') }}
+                    <p class="text-xl font-bold text-gray-900 mt-1" data-card="total-piutang">
+                        Rp {{ number_format($ringkasan->total_amount, 0, ',', '.') }}
                     </p>
+                    <p class="text-xs text-gray-500 mt-1">{{ $ringkasan->total_count }} transaksi</p>
                 </div>
                 <div class="bg-white rounded-lg shadow-sm p-4 border-l-4 border-yellow-500">
                     <p class="text-xs text-gray-500 uppercase font-medium">Belum Lunas</p>
-                    <p class="text-xl font-bold text-gray-900 mt-1">
-                        {{ $piutang->where('status', 'Unpaid')->count() }} transaksi
+                    <p class="text-xl font-bold text-gray-900 mt-1" data-card="belum-lunas">
+                        Rp {{ number_format($ringkasan->unpaid_remaining, 0, ',', '.') }}
                     </p>
+                    <p class="text-xs text-gray-500 mt-1">{{ $ringkasan->unpaid_count }} transaksi</p>
                 </div>
                 <div class="bg-white rounded-lg shadow-sm p-4 border-l-4 border-green-500">
                     <p class="text-xs text-gray-500 uppercase font-medium">Sudah Lunas</p>
-                    <p class="text-xl font-bold text-gray-900 mt-1">
-                        {{ $piutang->where('status', 'Paid')->count() }} transaksi
+                    <p class="text-xl font-bold text-gray-900 mt-1" data-card="sudah-lunas">
+                        Rp {{ number_format($ringkasan->paid_amount, 0, ',', '.') }}
                     </p>
+                    <p class="text-xs text-gray-500 mt-1">{{ $ringkasan->paid_count }} transaksi</p>
                 </div>
             </div>
 

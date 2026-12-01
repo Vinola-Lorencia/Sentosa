@@ -18,6 +18,16 @@ class Receivable extends Model
         'status',
     ];
 
+    /**
+     * Receivables of processed sales only. Editing an unprocessed order as
+     * "Belum Bayar" creates its receivable early; it stays hidden until the
+     * order is processed (see Sale::scopeProcessed()).
+     */
+    public function scopeOfProcessedSale($query)
+    {
+        return $query->whereHas('sale', fn ($sale) => $sale->processed());
+    }
+
     public function sale()
     {
         return $this->belongsTo(Sale::class, 'sale_id', 'sale_id');

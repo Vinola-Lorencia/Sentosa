@@ -10,11 +10,23 @@ class PiutangController extends Controller
 {
     public function index()
     {
-        $piutang = Receivable::with(['customer', 'sale'])
+        $piutang = Receivable::ofProcessedSale()
+            ->with(['customer', 'sale'])
             ->latest()
             ->paginate(10);
 
-        return view('piutang.index', compact('piutang'));
+        // Cards over ALL receivables of processed sales, not just this page.
+        $ringkasan = Receivable::ofProcessedSale()
+            ->toBase()
+            ->selectRaw('COALESCE(SUM(amount), 0) as total_amount')
+            ->selectRaw('COUNT(*) as total_count')
+            ->selectRaw("COALESCE(SUM(CASE WHEN status = 'Unpaid' THEN remaining_amount ELSE 0 END), 0) as unpaid_remaining")
+            ->selectRaw("COUNT(CASE WHEN status = 'Unpaid' THEN 1 END) as unpaid_count")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status = 'Paid' THEN amount ELSE 0 END), 0) as paid_amount")
+            ->selectRaw("COUNT(CASE WHEN status = 'Paid' THEN 1 END) as paid_count")
+            ->first();
+
+        return view('piutang.index', compact('piutang', 'ringkasan'));
     }
 
     public function show(string $id)
@@ -31,9 +43,9 @@ class PiutangController extends Controller
     public function bayar(Request $request, string $id)
     {
         $request->validate([
-            'amount'       => 'required|numeric|min:1',
+            'amount' => 'required|numeric|min:1',
             'payment_date' => 'required|date',
-            'notes'        => 'nullable|string',
+            'notes' => 'nullable|string',
         ]);
 
         $piutang = Receivable::findOrFail($id);
@@ -44,26 +56,26 @@ class PiutangController extends Controller
         }
 
         // Simpan pembayaran
-        $payment = new ReceivablePayment();
+        $payment = new ReceivablePayment;
         $payment->receivable_id = $piutang->receivable_id;
-        $payment->amount        = $request->amount;
-        $payment->payment_date  = $request->payment_date;
-        $payment->notes         = $request->notes;
+        $payment->amount = $request->amount;
+        $payment->payment_date = $request->payment_date;
+        $payment->notes = $request->notes;
         $payment->save();
 
         // Update piutang
-        $piutang->paid_amount      += $request->amount;
+        $piutang->paid_amount += $request->amount;
         $piutang->remaining_amount -= $request->amount;
 
         // Cek apakah lunas
         if ($piutang->remaining_amount <= 0) {
             $piutang->remaining_amount = 0;
-            $piutang->status           = 'Paid';
+            $piutang->status = 'Paid';
 
             // Update sale
             $sale = $piutang->sale;
             $sale->payment_status = 'Lunas';
-            $sale->paid_date      = $request->payment_date;
+            $sale->paid_date = $request->payment_date;
             $sale->save();
         }
 

@@ -2,15 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Exports\PenjualanExport;
 use App\Exports\PembelianExport;
+use App\Exports\PenjualanExport;
 use App\Exports\PiutangExport;
 use App\Models\Customer;
 use App\Models\Purchase;
 use App\Models\Receivable;
 use App\Models\Sale;
 use App\Models\Supplier;
-
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -23,14 +22,14 @@ class LaporanController extends Controller
     public function penjualan(Request $request)
     {
         $startDate = $request->start_date ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate   = $request->end_date   ?? Carbon::now()->endOfMonth()->format('Y-m-d');
+        $endDate = $request->end_date ?? Carbon::now()->endOfMonth()->format('Y-m-d');
 
-        $sales = Sale::with('customer', 'details.product')
+        $sales = Sale::processed()->with('customer', 'details.product')
             ->whereBetween('sale_date', [$startDate, $endDate])
             ->orderBy('sale_date', 'asc')
             ->get();
 
-        $total     = $sales->sum('total_amount');
+        $total = $sales->sum('total_amount');
         $labaTotal = $sales->sum('laba');
 
         // ✅ Omset per customer
@@ -39,7 +38,8 @@ class LaporanController extends Controller
             ->selectRaw('COUNT(sales.sale_id) as jumlah_transaksi')
             ->leftJoin('sales', function ($join) use ($startDate, $endDate) {
                 $join->on('sales.customer_id', '=', 'customers.id')
-                     ->whereBetween('sales.sale_date', [$startDate, $endDate]);
+                    ->whereBetween('sales.sale_date', [$startDate, $endDate])
+                    ->where('sales.is_new', false);
             })
             ->groupBy(
                 'customers.id',
@@ -53,11 +53,11 @@ class LaporanController extends Controller
             ->get();
 
         // ✅ Walk-in total
-        $walkInTotal = Sale::whereNull('customer_id')
+        $walkInTotal = Sale::processed()->whereNull('customer_id')
             ->whereBetween('sale_date', [$startDate, $endDate])
             ->sum('total_amount');
 
-        $walkInCount = Sale::whereNull('customer_id')
+        $walkInCount = Sale::processed()->whereNull('customer_id')
             ->whereBetween('sale_date', [$startDate, $endDate])
             ->count();
 
@@ -76,9 +76,9 @@ class LaporanController extends Controller
     public function exportPenjualanExcel(Request $request)
     {
         $startDate = $request->start_date ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate   = $request->end_date   ?? Carbon::now()->endOfMonth()->format('Y-m-d');
+        $endDate = $request->end_date ?? Carbon::now()->endOfMonth()->format('Y-m-d');
 
-        $filename = 'laporan-penjualan-' . $startDate . '-sd-' . $endDate . '.xlsx';
+        $filename = 'laporan-penjualan-'.$startDate.'-sd-'.$endDate.'.xlsx';
 
         return Excel::download(new PenjualanExport($startDate, $endDate), $filename);
     }
@@ -86,9 +86,9 @@ class LaporanController extends Controller
     public function exportPenjualanPdf(Request $request)
     {
         $startDate = $request->start_date ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate   = $request->end_date   ?? Carbon::now()->endOfMonth()->format('Y-m-d');
+        $endDate = $request->end_date ?? Carbon::now()->endOfMonth()->format('Y-m-d');
 
-        $sales = Sale::with('customer')
+        $sales = Sale::processed()->with('customer')
             ->whereBetween('sale_date', [$startDate, $endDate])
             ->orderBy('sale_date', 'asc')
             ->get();
@@ -100,7 +100,8 @@ class LaporanController extends Controller
             ->selectRaw('COUNT(sales.sale_id) as jumlah_transaksi')
             ->leftJoin('sales', function ($join) use ($startDate, $endDate) {
                 $join->on('sales.customer_id', '=', 'customers.id')
-                     ->whereBetween('sales.sale_date', [$startDate, $endDate]);
+                    ->whereBetween('sales.sale_date', [$startDate, $endDate])
+                    ->where('sales.is_new', false);
             })
             ->groupBy(
                 'customers.id',
@@ -113,11 +114,11 @@ class LaporanController extends Controller
             ->orderBy('total_penjualan', 'desc')
             ->get();
 
-        $walkInTotal = Sale::whereNull('customer_id')
+        $walkInTotal = Sale::processed()->whereNull('customer_id')
             ->whereBetween('sale_date', [$startDate, $endDate])
             ->sum('total_amount');
 
-        $walkInCount = Sale::whereNull('customer_id')
+        $walkInCount = Sale::processed()->whereNull('customer_id')
             ->whereBetween('sale_date', [$startDate, $endDate])
             ->count();
 
@@ -131,7 +132,7 @@ class LaporanController extends Controller
             'walkInCount'
         ))->setPaper('a4', 'landscape');
 
-        return $pdf->download('laporan-penjualan-' . $startDate . '-sd-' . $endDate . '.pdf');
+        return $pdf->download('laporan-penjualan-'.$startDate.'-sd-'.$endDate.'.pdf');
     }
 
     // ─── Pembelian ───────────────────────────────────────────────────────────
@@ -139,7 +140,7 @@ class LaporanController extends Controller
     public function pembelian(Request $request)
     {
         $startDate = $request->start_date ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate   = $request->end_date   ?? Carbon::now()->endOfMonth()->format('Y-m-d');
+        $endDate = $request->end_date ?? Carbon::now()->endOfMonth()->format('Y-m-d');
 
         $purchases = Purchase::with('supplier')
             ->whereBetween('purchase_date', [$startDate, $endDate])
@@ -154,7 +155,7 @@ class LaporanController extends Controller
             ->selectRaw('COUNT(purchases.purchase_id) as jumlah_transaksi')
             ->leftJoin('purchases', function ($join) use ($startDate, $endDate) {
                 $join->on('purchases.supplier_id', '=', 'suppliers.id')
-                     ->whereBetween('purchases.purchase_date', [$startDate, $endDate]);
+                    ->whereBetween('purchases.purchase_date', [$startDate, $endDate]);
             })
             ->groupBy(
                 'suppliers.id',
@@ -180,9 +181,9 @@ class LaporanController extends Controller
     public function exportPembelianExcel(Request $request)
     {
         $startDate = $request->start_date ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate   = $request->end_date   ?? Carbon::now()->endOfMonth()->format('Y-m-d');
+        $endDate = $request->end_date ?? Carbon::now()->endOfMonth()->format('Y-m-d');
 
-        $filename = 'laporan-pembelian-' . $startDate . '-sd-' . $endDate . '.xlsx';
+        $filename = 'laporan-pembelian-'.$startDate.'-sd-'.$endDate.'.xlsx';
 
         return Excel::download(new PembelianExport($startDate, $endDate), $filename);
     }
@@ -190,7 +191,7 @@ class LaporanController extends Controller
     public function exportPembelianPdf(Request $request)
     {
         $startDate = $request->start_date ?? Carbon::now()->startOfMonth()->format('Y-m-d');
-        $endDate   = $request->end_date   ?? Carbon::now()->endOfMonth()->format('Y-m-d');
+        $endDate = $request->end_date ?? Carbon::now()->endOfMonth()->format('Y-m-d');
 
         $purchases = Purchase::with('supplier')
             ->whereBetween('purchase_date', [$startDate, $endDate])
@@ -204,7 +205,7 @@ class LaporanController extends Controller
             ->selectRaw('COUNT(purchases.purchase_id) as jumlah_transaksi')
             ->leftJoin('purchases', function ($join) use ($startDate, $endDate) {
                 $join->on('purchases.supplier_id', '=', 'suppliers.id')
-                     ->whereBetween('purchases.purchase_date', [$startDate, $endDate]);
+                    ->whereBetween('purchases.purchase_date', [$startDate, $endDate]);
             })
             ->groupBy(
                 'suppliers.id',
@@ -226,7 +227,7 @@ class LaporanController extends Controller
             'omsetPerSupplier'
         ))->setPaper('a4', 'landscape');
 
-        return $pdf->download('laporan-pembelian-' . $startDate . '-sd-' . $endDate . '.pdf');
+        return $pdf->download('laporan-pembelian-'.$startDate.'-sd-'.$endDate.'.pdf');
     }
 
     // ─── Piutang ─────────────────────────────────────────────────────────────
@@ -235,14 +236,14 @@ class LaporanController extends Controller
     {
         $status = $request->status ?? null;
 
-        $piutang = Receivable::with('customer', 'sale')
-            ->when($status, fn($q) => $q->where('status', $status))
+        $piutang = Receivable::ofProcessedSale()->with('customer', 'sale')
+            ->when($status, fn ($q) => $q->where('status', $status))
             ->orderBy('due_date', 'asc')
             ->get();
 
         $totalPiutang = $piutang->sum('amount');
         $totalDibayar = $piutang->sum('paid_amount');
-        $totalSisa    = $piutang->sum('remaining_amount');
+        $totalSisa = $piutang->sum('remaining_amount');
 
         return view('laporan.piutang', compact(
             'piutang',
@@ -255,8 +256,8 @@ class LaporanController extends Controller
 
     public function exportPiutangExcel(Request $request)
     {
-        $status   = $request->status ?? null;
-        $filename = 'laporan-piutang-' . now()->format('Y-m-d') . '.xlsx';
+        $status = $request->status ?? null;
+        $filename = 'laporan-piutang-'.now()->format('Y-m-d').'.xlsx';
 
         return Excel::download(new PiutangExport($status), $filename);
     }
@@ -265,14 +266,14 @@ class LaporanController extends Controller
     {
         $status = $request->status ?? null;
 
-        $piutang = Receivable::with('customer', 'sale')
-            ->when($status, fn($q) => $q->where('status', $status))
+        $piutang = Receivable::ofProcessedSale()->with('customer', 'sale')
+            ->when($status, fn ($q) => $q->where('status', $status))
             ->orderBy('due_date', 'asc')
             ->get();
 
         $totalPiutang = $piutang->sum('amount');
         $totalDibayar = $piutang->sum('paid_amount');
-        $totalSisa    = $piutang->sum('remaining_amount');
+        $totalSisa = $piutang->sum('remaining_amount');
 
         $pdf = Pdf::loadView('laporan.pdf.piutang', compact(
             'piutang',
@@ -282,6 +283,6 @@ class LaporanController extends Controller
             'status'
         ))->setPaper('a4', 'landscape');
 
-        return $pdf->download('laporan-piutang-' . now()->format('Y-m-d') . '.pdf');
+        return $pdf->download('laporan-piutang-'.now()->format('Y-m-d').'.pdf');
     }
 }

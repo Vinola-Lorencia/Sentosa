@@ -3,13 +3,13 @@
 namespace App\Exports;
 
 use App\Models\Receivable;
+use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use Carbon\Carbon;
 
 class PiutangExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithTitle
 {
@@ -22,7 +22,7 @@ class PiutangExport implements FromCollection, WithHeadings, WithMapping, WithSt
 
     public function collection()
     {
-        $query = Receivable::with('customer', 'sale');
+        $query = Receivable::ofProcessedSale()->with('customer', 'sale');
 
         if ($this->status) {
             $query->where('status', $this->status);
@@ -47,7 +47,7 @@ class PiutangExport implements FromCollection, WithHeadings, WithMapping, WithSt
     public function map($item): array
     {
         return [
-            'INV-' . str_pad($item->sale_id, 3, '0', STR_PAD_LEFT),
+            'INV-'.str_pad($item->sale_id, 3, '0', STR_PAD_LEFT),
             $item->customer->customer_name ?? 'Walk-in',
             $item->amount,
             $item->paid_amount,

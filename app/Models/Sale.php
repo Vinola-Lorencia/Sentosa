@@ -21,6 +21,16 @@ class Sale extends Model
         'notes',
     ];
 
+    /**
+     * Sales that count as sales: admin sales and online/WhatsApp orders
+     * after "Proses" (is_new = false). Unprocessed orders (is_new = true)
+     * have not deducted stock yet and stay out of every total.
+     */
+    public function scopeProcessed($query)
+    {
+        return $query->where('is_new', false);
+    }
+
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id');
@@ -59,7 +69,7 @@ class Sale extends Model
         foreach ($this->details as $detail) {
             $product = $detail->product;
 
-            if (!$product) {
+            if (! $product) {
                 continue;
             }
 

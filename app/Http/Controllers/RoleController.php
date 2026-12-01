@@ -27,7 +27,7 @@ class RoleController extends Controller
 
         Role::create($data);
 
-        return redirect()->route('roles.index')->with('success', 'Role created successfully.');
+        return redirect()->route('roles.index')->with('success', 'Peran berhasil ditambahkan.');
     }
 
     public function edit(Role $role)
@@ -38,18 +38,18 @@ class RoleController extends Controller
     public function update(Request $request, Role $role)
     {
         $data = $request->validate([
-            'role_name' => ['required', 'string', 'max:255', 'unique:roles,role_name,' . $role->id],
+            'role_name' => ['required', 'string', 'max:255', 'unique:roles,role_name,'.$role->id],
         ]);
 
         $role->update($data);
 
-        return redirect()->route('roles.index')->with('success', 'Role updated successfully.');
+        return redirect()->route('roles.index')->with('success', 'Peran berhasil diperbarui.');
     }
 
     public function destroy(Role $role)
     {
         $role->delete();
 
-        return redirect()->route('roles.index')->with('success', 'Role deleted successfully.');
+        return redirect()->route('roles.index')->with('success', 'Peran berhasil dihapus.');
     }
 }

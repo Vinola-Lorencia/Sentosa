@@ -7,11 +7,11 @@
             <div class="flex items-center gap-3 no-print">
                 <button onclick="window.print()"
                     class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-500">
-                    Print Surat Jalan
+                    Cetak Surat Jalan
                 </button>
                 <a href="{{ route('pengiriman.index') }}"
                    class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-500">
-                    Back
+                    Kembali
                 </a>
             </div>
         </div>
@@ -81,7 +81,7 @@
                             @if($pengiriman->status === 'Dikirim')
                                 <span class="px-2 py-0.5 text-xs font-medium bg-green-100 text-green-800 rounded-full">Dikirim</span>
                             @else
-                                <span class="px-2 py-0.5 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">Pending</span>
+                                <span class="px-2 py-0.5 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">Menunggu</span>
                             @endif
                         </p>
 
@@ -100,8 +100,8 @@
                         <tr class="border-b-2 border-gray-300">
                             <th class="py-2 text-left text-xs font-semibold uppercase text-gray-600">No</th>
                             <th class="py-2 text-left text-xs font-semibold uppercase text-gray-600">Produk</th>
-                            <th class="py-2 text-center text-xs font-semibold uppercase text-gray-600">Qty</th>
-                            <th class="py-2 text-center text-xs font-semibold uppercase text-gray-600">Unit</th>
+                            <th class="py-2 text-center text-xs font-semibold uppercase text-gray-600">Jumlah</th>
+                            <th class="py-2 text-center text-xs font-semibold uppercase text-gray-600">Satuan</th>
                             <th class="py-2 text-right text-xs font-semibold uppercase text-gray-600">Keterangan</th>
                         </tr>
                     </thead>
@@ -161,7 +161,7 @@
             <div class="flex items-center justify-end gap-4 mt-6 no-print">
                 <a href="{{ route('pengiriman.edit', $pengiriman->delivery_id) }}"
                    class="inline-flex items-center px-4 py-2 bg-yellow-500 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-yellow-400">
-                    Edit
+                    Ubah
                 </a>
                 <form action="{{ route('pengiriman.destroy', $pengiriman->delivery_id) }}"
                       method="POST"

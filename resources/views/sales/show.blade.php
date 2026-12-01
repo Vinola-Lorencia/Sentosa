@@ -19,14 +19,14 @@
                 <a href="{{ route('sales.print-dotmatrix', $sale->sale_id) }}" target="_blank"
                     class="inline-flex items-center px-4 py-2 bg-slate-700 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-slate-600">
 
-                    Print Dot Matrix
+                    Cetak Dot Matrix
 
                 </a>
 
                 <a href="{{ route('sales.print-text', $sale->sale_id) }}" target="_blank"
                     class="inline-flex items-center px-4 py-2 bg-slate-500 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-slate-400">
 
-                    Print Teks (LX)
+                    Cetak Teks (LX)
 
                 </a>
 
@@ -101,7 +101,7 @@
                 <div class="mb-2">
 
                     <p class="font-semibold text-gray-900 text-[10px]">
-                        {{ $sale->customer->customer_name ?? 'Walk-in Customer' }}
+                        {{ $sale->customer->customer_name ?? 'Pelanggan Umum' }}
                     </p>
 
                     @if($sale->customer?->address)
@@ -159,11 +159,11 @@
                             </th>
 
                             <th class="py-1 text-center text-[10px] font-bold text-gray-700 w-10">
-                                Qty
+                                Jumlah
                             </th>
 
                             <th class="py-1 text-center text-[10px] font-bold text-gray-700 w-12">
-                                Unit
+                                Satuan
                             </th>
 
                             <th class="py-1 text-right text-[10px] font-bold text-gray-700 w-20">
@@ -171,7 +171,7 @@
                             </th>
 
                             <th class="py-1 text-right text-[10px] font-bold text-gray-700 w-12">
-                                Disc
+                                Diskon
                             </th>
 
                             <th class="py-1 text-right text-[10px] font-bold text-gray-700 w-24">
@@ -268,7 +268,7 @@
                         <div class="border-t border-gray-400 pt-1">
 
                             <p class="text-[10px] text-gray-700">
-                                {{ $sale->customer->customer_name ?? 'Walk-in Customer' }}
+                                {{ $sale->customer->customer_name ?? 'Pelanggan Umum' }}
                             </p>
 
                         </div>

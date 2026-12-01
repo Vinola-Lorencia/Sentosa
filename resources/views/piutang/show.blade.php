@@ -6,7 +6,7 @@
             </h2>
             <a href="{{ route('piutang.index') }}"
                class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-500">
-                Back
+                Kembali
             </a>
         </div>
     </x-slot>
@@ -39,9 +39,9 @@
                         </a>
                     </div>
                     <div>
-                        <p class="text-xs text-gray-500 uppercase font-medium">Customer</p>
+                        <p class="text-xs text-gray-500 uppercase font-medium">Pelanggan</p>
                         <p class="text-sm font-bold text-gray-900 mt-1">
-                            {{ $piutang->customer->customer_name ?? 'Walk-in' }}
+                            {{ $piutang->customer->customer_name ?? 'Pelanggan Umum' }}
                         </p>
                     </div>
                     <div>
@@ -116,9 +116,8 @@
                         <div class="grid grid-cols-2 gap-4">
                             <div>
                                 <x-input-label for="amount" :value="__('Jumlah Bayar')" />
-                                <x-text-input id="amount" name="amount" type="number"
-                                    step="0.01" min="1"
-                                    max="{{ $piutang->remaining_amount }}"
+                                <x-rupiah-input id="amount" name="amount"
+                                    :value="old('amount')"
                                     class="mt-1 block w-full"
                                     placeholder="Rp"
                                     required />
@@ -209,10 +208,10 @@
                         <thead class="bg-gray-50">
                             <tr>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Produk</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Qty</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Unit</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jumlah</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Satuan</th>
                                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Harga</th>
-                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Disc</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Diskon</th>
                                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Subtotal</th>
                             </tr>
                         </thead>
@@ -230,7 +229,7 @@
                         </tbody>
                         <tfoot class="bg-gray-50">
                             <tr>
-                                <td colspan="5" class="px-6 py-4 text-right text-sm font-bold text-gray-700">Grand Total</td>
+                                <td colspan="5" class="px-6 py-4 text-right text-sm font-bold text-gray-700">Total Keseluruhan</td>
                                 <td class="px-6 py-4 text-right text-sm font-bold text-indigo-600 whitespace-nowrap">
                                     Rp {{ number_format($piutang->sale->total_amount, 0, ',', '.') }}
                                 </td>

@@ -48,7 +48,7 @@
                                     {{ $sale->sale_date }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-900">
-                                    {{ $sale->customer->customer_name ?? 'Walk-in' }}
+                                    {{ $sale->customer->customer_name ?? 'Pelanggan Umum' }}
                                 </td>
                                 <td class="px-6 py-4 text-sm">
                                     @php

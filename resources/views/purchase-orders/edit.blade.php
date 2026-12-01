@@ -75,10 +75,10 @@
                                 class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                 required
                             >
-                                @foreach(['Pending', 'Ordered', 'Completed'] as $s)
+                                @foreach(\App\Models\PurchaseOrder::STATUS_LABELS as $s => $statusLabel)
                                     <option value="{{ $s }}"
                                         {{ $purchaseOrder->status == $s ? 'selected' : '' }}>
-                                        {{ $s }}
+                                        {{ $statusLabel }}
                                     </option>
                                 @endforeach
                             </select>
@@ -104,14 +104,14 @@
                         <div class="mt-8">
 
                             <div class="flex items-center justify-between mb-4">
-                                <h3 class="text-lg font-semibold text-gray-800">Item PO</h3>
+                                <h3 class="text-lg font-semibold text-gray-800">Barang PO</h3>
 
                                 <button
                                     type="button"
                                     id="add-row"
                                     class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-500"
                                 >
-                                    Tambah Item
+                                    Tambah Barang
                                 </button>
                             </div>
 
@@ -121,7 +121,7 @@
                                     <thead class="bg-gray-50">
                                         <tr>
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Produk</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Qty Beli</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jumlah Beli</th>
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Satuan Beli</th>
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Kuantitas</th>
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Satuan</th>
@@ -187,8 +187,7 @@
                                             {{-- Price --}}
                                             <td class="px-4 py-3">
                                                 <input
-                                                    type="number"
-                                                    step="0.01"
+                                                    type="text" inputmode="numeric" autocomplete="off" x-rupiah
                                                     name="price[]"
                                                     value="{{ $detail->price }}"
                                                     class="price-input w-36 border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
@@ -296,7 +295,7 @@
 
                 row.querySelector('.converted-qty').textContent = convertedQty;
 
-                const price    = parseFloat(row.querySelector('.price-input').value)    || 0;
+                const price    = parseRupiah(row.querySelector('.price-input').value)    || 0;
                 const discount = parseFloat(row.querySelector('.discount-input').value) || 0;
                 const subtotal = convertedQty * price * (1 - discount / 100);
 
@@ -343,7 +342,7 @@
                         const data = productData[value];
                         if (!data) return;
 
-                        row.querySelector('.price-input').value            = data.price;
+                        row.querySelector('.price-input').value            = formatRupiah(data.price);
                         row.querySelector('.discount-input').value         = data.discount;
                         row.querySelector('.purchase-unit').textContent    = data.purchase_unit;
                         row.querySelector('.sale-unit').textContent        = data.sale_unit;
@@ -389,7 +388,7 @@
                         <div class="sale-unit text-sm text-gray-700">-</div>
                     </td>
                     <td class="px-4 py-3">
-                        <input type="number" step="0.01" name="price[]"
+                        <input type="text" inputmode="numeric" autocomplete="off" x-rupiah name="price[]"
                             class="price-input w-36 border-gray-300 rounded-md shadow-sm">
                     </td>
                     <td class="px-4 py-3">

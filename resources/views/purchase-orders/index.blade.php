@@ -57,7 +57,7 @@
                                     {{ $po->po_date }}
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
-                                    {{ $po->status }}
+                                    {{ \App\Models\PurchaseOrder::statusLabel($po->status) }}
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
 

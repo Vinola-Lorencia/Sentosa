@@ -57,7 +57,7 @@
                                     <td class="py-2 text-right text-xs whitespace-nowrap">
                                         <a href="{{ route('products.edit', $product->id) }}"
                                             class="text-blue-600 hover:underline text-sm">
-                                            Edit
+                                            Ubah
                                         </a>
                                     </td>
                                 </tr>

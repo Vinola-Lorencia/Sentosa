@@ -257,7 +257,7 @@ class SalePrintTextTest extends TestCase
             ->get(route('sales.show', $this->sale->sale_id));
 
         $response->assertStatus(200);
-        $response->assertSee('Print Teks (LX)');
+        $response->assertSee('Cetak Teks (LX)');
         $response->assertSee(route('sales.print-text', $this->sale->sale_id), false);
     }
 }

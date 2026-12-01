@@ -72,7 +72,7 @@
                                         </span>
                                     @else
                                         <span class="px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">
-                                            Pending
+                                            Menunggu
                                         </span>
                                     @endif
                                 </td>
@@ -82,7 +82,7 @@
                                            class="text-indigo-600 hover:text-indigo-800">Detail</a>
 
                                         <a href="{{ route('pengiriman.edit', $item->delivery_id) }}"
-                                           class="text-yellow-600 hover:text-yellow-800">Edit</a>
+                                           class="text-yellow-600 hover:text-yellow-800">Ubah</a>
 
                                         <form action="{{ route('pengiriman.destroy', $item->delivery_id) }}"
                                               method="POST"

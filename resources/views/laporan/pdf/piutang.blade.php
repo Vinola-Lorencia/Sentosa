@@ -63,7 +63,7 @@
         <thead>
             <tr>
                 <th>No Invoice</th>
-                <th>Customer</th>
+                <th>Pelanggan</th>
                 <th class="text-right">Total</th>
                 <th class="text-right">Dibayar</th>
                 <th class="text-right">Sisa</th>
@@ -80,7 +80,7 @@
                 @endphp
                 <tr>
                     <td>INV-{{ str_pad($item->sale_id, 3, '0', STR_PAD_LEFT) }}</td>
-                    <td>{{ $item->customer->customer_name ?? 'Walk-in' }}</td>
+                    <td>{{ $item->customer->customer_name ?? 'Pelanggan Umum' }}</td>
                     <td class="text-right">Rp {{ number_format($item->amount, 0, ',', '.') }}</td>
                     <td class="text-right">Rp {{ number_format($item->paid_amount, 0, ',', '.') }}</td>
                     <td class="text-right">Rp {{ number_format($item->remaining_amount, 0, ',', '.') }}</td>
@@ -104,7 +104,7 @@
         </tbody>
         <tfoot>
             <tr class="tfoot-row">
-                <td colspan="2" class="text-right">Grand Total</td>
+                <td colspan="2" class="text-right">Total Keseluruhan</td>
                 <td class="text-right">Rp {{ number_format($totalPiutang, 0, ',', '.') }}</td>
                 <td class="text-right">Rp {{ number_format($totalDibayar, 0, ',', '.') }}</td>
                 <td class="text-right">Rp {{ number_format($totalSisa, 0, ',', '.') }}</td>

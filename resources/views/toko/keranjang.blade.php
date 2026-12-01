@@ -40,7 +40,7 @@
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Produk</th>
-                            <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Qty</th>
+                            <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Jumlah</th>
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Harga</th>
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Subtotal</th>
                             <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Aksi</th>
@@ -65,7 +65,7 @@
                                         <span class="text-xs text-gray-500">{{ $item->unit }}</span>
                                         <button type="submit"
                                             class="text-xs text-indigo-600 hover:text-indigo-800">
-                                            Update
+                                            Perbarui
                                         </button>
                                     </form>
                                 </td>
@@ -92,7 +92,7 @@
                     <tfoot class="bg-gray-50">
                         <tr>
                             <td colspan="3" class="px-6 py-4 text-right text-sm font-bold text-gray-700">
-                                Grand Total
+                                Total Keseluruhan
                             </td>
                             <td class="px-6 py-4 text-right text-base font-bold text-indigo-600 whitespace-nowrap">
                                 Rp {{ number_format($total, 0, ',', '.') }}

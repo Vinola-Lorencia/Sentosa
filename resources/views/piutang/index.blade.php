@@ -41,7 +41,7 @@
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">No Invoice</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Customer</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Pelanggan</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jumlah</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jatuh Tempo</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
@@ -57,7 +57,7 @@
                                     </a>
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-900">
-                                    {{ $item->customer->customer_name ?? 'Walk-in' }}
+                                    {{ $item->customer->customer_name ?? 'Pelanggan Umum' }}
                                 </td>
                                 <td class="px-6 py-4 text-sm font-semibold text-gray-900">
                                     Rp {{ number_format($item->amount, 0, ',', '.') }}
@@ -96,7 +96,7 @@
 
                                         @if($item->status === 'Unpaid')
                                             <button
-                                                onclick="openBayarModal({{ $item->receivable_id }}, '{{ $item->customer->customer_name ?? 'Walk-in' }}', '{{ number_format($item->amount, 0, ',', '.') }}')"
+                                                onclick="openBayarModal({{ $item->receivable_id }}, '{{ $item->customer->customer_name ?? 'Pelanggan Umum' }}', '{{ number_format($item->amount, 0, ',', '.') }}')"
                                                 class="text-green-600 hover:text-green-800 font-medium">
                                                 Tandai Lunas
                                             </button>
@@ -135,7 +135,7 @@
     <div id="bayar-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
         <div class="bg-white rounded-lg p-6 w-full max-w-md shadow-xl">
             <h3 class="text-lg font-semibold text-gray-900 mb-2">Tandai Lunas</h3>
-            <p class="text-sm text-gray-600 mb-1">Customer: <span id="modal-customer" class="font-semibold"></span></p>
+            <p class="text-sm text-gray-600 mb-1">Pelanggan: <span id="modal-customer" class="font-semibold"></span></p>
             <p class="text-sm text-gray-600 mb-4">Jumlah: <span id="modal-amount" class="font-semibold text-indigo-600"></span></p>
 
             <form id="bayar-form" method="POST">

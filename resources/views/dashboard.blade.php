@@ -42,7 +42,7 @@
                                     <p class="text-xs font-semibold text-gray-900">
                                         INV-{{ str_pad($order->sale_id, 3, '0', STR_PAD_LEFT) }}
                                         <span class="text-gray-500 font-normal">
-                                            — {{ $order->customer->customer_name ?? 'Walk-in' }}
+                                            — {{ $order->customer->customer_name ?? 'Pelanggan Umum' }}
                                         </span>
                                     </p>
                                     <p class="text-xs font-bold text-gray-900 whitespace-nowrap ml-2">
@@ -98,7 +98,7 @@
                     </a>
                 </div>
                 <div class="bg-white rounded-lg shadow-sm p-3 sm:p-5 border-l-4 border-red-500">
-                    <p class="text-xs font-semibold uppercase text-gray-400 leading-tight">Piutang Outstanding</p>
+                    <p class="text-xs font-semibold uppercase text-gray-400 leading-tight">Piutang Belum Lunas</p>
                     <p class="text-sm sm:text-xl font-bold text-gray-900 mt-1 sm:mt-2 break-all">
                         Rp {{ number_format($totalPiutang, 0, ',', '.') }}
                     </p>
@@ -150,7 +150,7 @@
                         <div class="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
                             <div class="flex-1 min-w-0 mr-2">
                                 <p class="text-xs font-semibold text-gray-900 truncate">
-                                    {{ $item->customer->customer_name ?? 'Walk-in' }}
+                                    {{ $item->customer->customer_name ?? 'Pelanggan Umum' }}
                                 </p>
                                 <p class="text-xs {{ $isOverdue ? 'text-red-500 font-semibold' : 'text-gray-500' }}">
                                     {{ \Carbon\Carbon::parse($item->due_date)->format('d M Y') }}
@@ -183,7 +183,7 @@
                             <thead>
                                 <tr class="border-b border-gray-200">
                                     <th class="pb-2 text-left text-xs font-medium text-gray-500">Invoice</th>
-                                    <th class="pb-2 text-left text-xs font-medium text-gray-500">Customer</th>
+                                    <th class="pb-2 text-left text-xs font-medium text-gray-500">Pelanggan</th>
                                     <th class="pb-2 text-right text-xs font-medium text-gray-500">Total</th>
                                 </tr>
                             </thead>
@@ -200,7 +200,7 @@
                                             </p>
                                         </td>
                                         <td class="py-2 text-xs text-gray-900">
-                                            {{ $sale->customer->customer_name ?? 'Walk-in' }}
+                                            {{ $sale->customer->customer_name ?? 'Pelanggan Umum' }}
                                         </td>
                                         <td class="py-2 text-xs font-semibold text-gray-900 text-right whitespace-nowrap">
                                             Rp {{ number_format($sale->total_amount, 0, ',', '.') }}
@@ -303,7 +303,7 @@
                                         <td class="py-2 text-right text-xs whitespace-nowrap">
                                             <a href="{{ route('products.edit', $product->id) }}"
                                                 class="text-blue-600 hover:underline text-sm">
-                                                Edit
+                                                Ubah
                                             </a>
                                         </td>
                                     </tr>
@@ -353,7 +353,7 @@
                                 </div>
                             </div>
                         @empty
-                            <p class="text-xs text-gray-400 italic">Belum ada user dengan role Karyawan.</p>
+                            <p class="text-xs text-gray-400 italic">Belum ada pengguna dengan peran Karyawan.</p>
                         @endforelse
                     </div>
                 </div>
@@ -447,7 +447,7 @@
                             </td>
                             <td class="py-2 text-right text-xs text-gray-500 whitespace-nowrap">${escapeHtml(product.created_at)}</td>
                             <td class="py-2 text-right text-xs whitespace-nowrap">
-                                <a href="${product.edit_url}" class="text-blue-600 hover:underline text-sm">Edit</a>
+                                <a href="${product.edit_url}" class="text-blue-600 hover:underline text-sm">Ubah</a>
                             </td>
                         </tr>
                     `).join('');

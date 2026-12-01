@@ -127,7 +127,7 @@ class ProductController extends Controller
 
         return redirect()
             ->route('products.index')
-            ->with('success', 'Product created successfully.');
+            ->with('success', 'Produk berhasil ditambahkan.');
     }
 
     public function checkProductName(Request $request)
@@ -238,7 +238,7 @@ class ProductController extends Controller
 
         return redirect()
             ->route('products.index')
-            ->with('success', 'Product updated successfully.');
+            ->with('success', 'Produk berhasil diperbarui.');
     }
 
     public function destroy(Product $product)
@@ -256,7 +256,7 @@ class ProductController extends Controller
 
         return redirect()
             ->route('products.index')
-            ->with('success', 'Product deleted successfully.');
+            ->with('success', 'Produk berhasil dihapus.');
     }
 
     public function updatePhoto(Request $request, Product $product)

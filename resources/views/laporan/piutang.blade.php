@@ -30,12 +30,12 @@
 
                     <a href="{{ route('laporan.piutang.excel', ['status' => $status]) }}"
                        class="inline-flex items-center px-4 py-2 bg-green-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-green-500">
-                        Export Excel
+                        Ekspor Excel
                     </a>
 
                     <a href="{{ route('laporan.piutang.pdf', ['status' => $status]) }}"
                        class="inline-flex items-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-500">
-                        Export PDF
+                        Ekspor PDF
                     </a>
 
                 </form>
@@ -69,7 +69,7 @@
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">No Invoice</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Customer</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Pelanggan</th>
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Total</th>
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Dibayar</th>
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Sisa</th>
@@ -86,7 +86,7 @@
                                     </a>
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-900">
-                                    {{ $item->customer->customer_name ?? 'Walk-in' }}
+                                    {{ $item->customer->customer_name ?? 'Pelanggan Umum' }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-900 text-right whitespace-nowrap">
                                     Rp {{ number_format($item->amount, 0, ',', '.') }}
@@ -126,7 +126,7 @@
                     </tbody>
                     <tfoot class="bg-gray-50">
                         <tr>
-                            <td colspan="2" class="px-6 py-4 text-right text-sm font-bold text-gray-700">Grand Total</td>
+                            <td colspan="2" class="px-6 py-4 text-right text-sm font-bold text-gray-700">Total Keseluruhan</td>
                             <td class="px-6 py-4 text-right text-sm font-bold text-gray-900 whitespace-nowrap">Rp {{ number_format($totalPiutang, 0, ',', '.') }}</td>
                             <td class="px-6 py-4 text-right text-sm font-bold text-green-600 whitespace-nowrap">Rp {{ number_format($totalDibayar, 0, ',', '.') }}</td>
                             <td class="px-6 py-4 text-right text-sm font-bold text-red-600 whitespace-nowrap">Rp {{ number_format($totalSisa, 0, ',', '.') }}</td>

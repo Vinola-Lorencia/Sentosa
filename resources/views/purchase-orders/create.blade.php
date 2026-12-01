@@ -79,9 +79,9 @@
                                 class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                 required
                             >
-                                <option value="Pending">Pending</option>
-                                <option value="Ordered">Ordered</option>
-                                <option value="Completed">Completed</option>
+                                <option value="Pending">Menunggu</option>
+                                <option value="Ordered">Dipesan</option>
+                                <option value="Completed">Selesai</option>
                             </select>
 
                             <x-input-error
@@ -113,7 +113,7 @@
                             <div class="flex items-center justify-between mb-4">
 
                                 <h3 class="text-lg font-semibold text-gray-800">
-                                    Item PO
+                                    Barang PO
                                 </h3>
 
                                 <button
@@ -121,7 +121,7 @@
                                     id="add-row"
                                     class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-500"
                                 >
-                                    Tambah Item
+                                    Tambah Barang
                                 </button>
 
                             </div>
@@ -139,7 +139,7 @@
                                             </th>
 
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                                                Qty Beli
+                                                Jumlah Beli
                                             </th>
 
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
@@ -243,8 +243,7 @@
                                             <td class="px-4 py-3">
 
                                                 <input
-                                                    type="number"
-                                                    step="0.01"
+                                                    type="text" inputmode="numeric" autocomplete="off" x-rupiah
                                                     name="price[]"
                                                     class="price-input w-36 border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                                 >
@@ -403,7 +402,7 @@
                     convertedQty;
 
                 const price =
-                    parseFloat(row.querySelector('.price-input').value) || 0;
+                    parseRupiah(row.querySelector('.price-input').value) || 0;
 
                 const discount =
                     parseFloat(row.querySelector('.discount-input').value) || 0;
@@ -493,7 +492,7 @@
                         if (!data) return;
 
                         row.querySelector('.price-input').value =
-                            data.price;
+                            formatRupiah(data.price);
 
                         row.querySelector('.discount-input').value =
                             data.discount;
@@ -574,8 +573,7 @@
 
                         <td class="px-4 py-3">
                             <input
-                                type="number"
-                                step="0.01"
+                                type="text" inputmode="numeric" autocomplete="off" x-rupiah
                                 name="price[]"
                                 class="price-input w-36 border-gray-300 rounded-md shadow-sm"
                             >

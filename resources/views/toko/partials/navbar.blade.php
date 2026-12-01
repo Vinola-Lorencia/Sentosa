@@ -60,7 +60,7 @@
 
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button class="text-sm text-red-600 hover:text-red-800">Logout</button>
+                    <button class="text-sm text-red-600 hover:text-red-800">Keluar</button>
                 </form>
             </div>
 
@@ -121,7 +121,7 @@
                 <span class="text-sm text-gray-600">{{ Auth::user()->name }}</span>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button class="text-sm text-red-600 hover:text-red-800">Logout</button>
+                    <button class="text-sm text-red-600 hover:text-red-800">Keluar</button>
                 </form>
             </div>
         </div>

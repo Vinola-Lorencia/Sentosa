@@ -6,7 +6,7 @@
             </h2>
             <a href="{{ route('pengiriman.index') }}"
                class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-500">
-                Back
+                Kembali
             </a>
         </div>
     </x-slot>
@@ -35,11 +35,11 @@
                                 <option value="">Pilih Transaksi</option>
                                 @foreach($sales as $sale)
                                     <option value="{{ $sale->sale_id }}"
-                                        data-customer="{{ $sale->customer->customer_name ?? 'Walk-in' }}"
+                                        data-customer="{{ $sale->customer->customer_name ?? 'Pelanggan Umum' }}"
                                         data-phone="{{ $sale->customer->phone ?? '' }}"
                                         data-address="{{ $sale->customer->address ?? '' }}">
                                         INV-{{ str_pad($sale->sale_id, 3, '0', STR_PAD_LEFT) }} —
-                                        {{ $sale->customer->customer_name ?? 'Walk-in' }} —
+                                        {{ $sale->customer->customer_name ?? 'Pelanggan Umum' }} —
                                         {{ \Carbon\Carbon::parse($sale->sale_date)->format('d M Y') }}
                                     </option>
                                 @endforeach
@@ -75,7 +75,7 @@
                             <select name="status" id="status"
                                 class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                 required>
-                                <option value="Pending">Pending</option>
+                                <option value="Pending">Menunggu</option>
                                 <option value="Dikirim">Dikirim</option>
                             </select>
                             <x-input-error :messages="$errors->get('status')" class="mt-2" />
@@ -121,10 +121,9 @@
 
                                 <div>
                                     <x-input-label for="shipping_cost" :value="__('Ongkos Kirim')" />
-                                    <x-text-input id="shipping_cost" name="shipping_cost" type="number"
-                                        step="0.01" min="0"
+                                    <x-rupiah-input id="shipping_cost" name="shipping_cost"
                                         class="mt-1 block w-full"
-                                        value="{{ old('shipping_cost', 0) }}" />
+                                        :value="old('shipping_cost', 0)" />
                                     <x-input-error :messages="$errors->get('shipping_cost')" class="mt-2" />
                                 </div>
                             </div>

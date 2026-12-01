@@ -28,11 +28,11 @@
                     </button>
                     <a href="{{ route('laporan.pembelian.excel', ['start_date' => $startDate, 'end_date' => $endDate]) }}"
                        class="inline-flex items-center px-4 py-2 bg-green-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-green-500">
-                        Export Excel
+                        Ekspor Excel
                     </a>
                     <a href="{{ route('laporan.pembelian.pdf', ['start_date' => $startDate, 'end_date' => $endDate]) }}"
                        class="inline-flex items-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-500">
-                        Export PDF
+                        Ekspor PDF
                     </a>
                 </form>
             </div>
@@ -107,7 +107,7 @@
                     <tfoot class="bg-gray-50">
                         <tr>
                             <td colspan="2" class="px-6 py-4 text-right text-sm font-bold text-gray-700">
-                                Grand Total
+                                Total Keseluruhan
                             </td>
                             <td class="px-6 py-4 text-right text-sm font-bold text-indigo-600 whitespace-nowrap">
                                 Rp {{ number_format($total, 0, ',', '.') }}
@@ -165,7 +165,7 @@
                     <tfoot class="bg-gray-50">
                         <tr>
                             <td colspan="4" class="px-6 py-4 text-right text-sm font-bold text-gray-700">
-                                Grand Total
+                                Total Keseluruhan
                             </td>
                             <td class="px-6 py-4 text-right text-sm font-bold text-indigo-600 whitespace-nowrap">
                                 Rp {{ number_format($total, 0, ',', '.') }}

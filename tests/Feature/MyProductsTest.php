@@ -13,14 +13,16 @@ class MyProductsTest extends TestCase
     use RefreshDatabase;
 
     private User $pemilik;
+
     private User $karyawan;
+
     private User $otherKaryawan;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $pemilikRole  = Role::create(['role_name' => 'Pemilik']);
+        $pemilikRole = Role::create(['role_name' => 'Pemilik']);
         $karyawanRole = Role::create(['role_name' => 'Karyawan']);
 
         $this->pemilik = User::create([
@@ -69,7 +71,7 @@ class MyProductsTest extends TestCase
         $response->assertSee('Punya Budi');
         $response->assertDontSee('Punya Siti');
         $response->assertSee('1 produk'); // Total Bulan Ini
-        $response->assertSee('Edit');
+        $response->assertSee('Ubah');
     }
 
     public function test_month_filter_excludes_old_products()

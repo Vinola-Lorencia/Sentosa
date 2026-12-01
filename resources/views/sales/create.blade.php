@@ -37,7 +37,7 @@
                             <x-input-label for="customer_id" :value="__('Pelanggan')" />
                             <select name="customer_id" id="customer_id"
                                 class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                <option value="">Walk-in Customer</option>
+                                <option value="">Pelanggan Umum</option>
                                 @foreach($customers as $customer)
                                     <option value="{{ $customer->id }}"
                                         {{ (string) old('customer_id') === (string) $customer->id ? 'selected' : '' }}>
@@ -115,7 +115,7 @@
                                         <tr>
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Produk</th>
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stok</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Qty</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jumlah</th>
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Satuan</th>
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Harga / Satuan</th>
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Diskon %</th>
@@ -167,7 +167,7 @@
                                                         </select>
                                                     </td>
                                                     <td class="px-4 py-3">
-                                                        <input type="number" step="0.01" name="price[]" value="{{ old("price.$i") }}"
+                                                        <input type="text" inputmode="numeric" autocomplete="off" x-rupiah name="price[]" value="{{ old("price.$i") }}"
                                                             class="price-input w-36 border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                                                     </td>
                                                     <td class="px-4 py-3">
@@ -214,7 +214,7 @@
                                                     </select>
                                                 </td>
                                                 <td class="px-4 py-3">
-                                                    <input type="number" step="0.01" name="price[]"
+                                                    <input type="text" inputmode="numeric" autocomplete="off" x-rupiah name="price[]"
                                                         class="price-input w-36 border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                                                 </td>
                                                 <td class="px-4 py-3">
@@ -341,7 +341,7 @@
 
             function calcSubtotal(row) {
                 const qty      = parseFloat(row.querySelector('.qty-input').value)      || 0;
-                const price    = parseFloat(row.querySelector('.price-input').value)    || 0;
+                const price    = parseRupiah(row.querySelector('.price-input').value)    || 0;
                 const discount = parseFloat(row.querySelector('.discount-input').value) || 0;
                 return qty * price * (1 - discount / 100);
             }
@@ -392,7 +392,7 @@
                 // Dus, Goni, Karton, atau ketikan bebas) dibiarkan manual.
                 if (!typedFactor || !saleFactor) return;
 
-                row.querySelector('.price-input').value = priceForUnit(data.price, typedFactor, saleFactor);
+                row.querySelector('.price-input').value = formatRupiah(priceForUnit(data.price, typedFactor, saleFactor));
 
                 updateSubtotal(row);
             }
@@ -432,7 +432,7 @@
                         if (!data) return;
 
                         row.dataset.productId = value;
-                        row.querySelector('.price-input').value         = data.price;
+                        row.querySelector('.price-input').value         = formatRupiah(data.price);
                         row.querySelector('.unit-input').value          = data.unit;
                         row.querySelector('.stock-display').textContent = data.stockDisplay;
 
@@ -479,7 +479,7 @@
                         </select>
                     </td>
                     <td class="px-4 py-3">
-                        <input type="number" step="0.01" name="price[]"
+                        <input type="text" inputmode="numeric" autocomplete="off" x-rupiah name="price[]"
                             class="price-input w-36 border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     </td>
                     <td class="px-4 py-3">

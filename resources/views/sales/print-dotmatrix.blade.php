@@ -79,7 +79,7 @@
         <span>Tanggal&nbsp;: {{ \Carbon\Carbon::parse($sale->sale_date)->format('d/m/Y') }}</span>
     </div>
     <div class="meta-row">
-        <span>Pelanggan&nbsp;: {{ $sale->customer->customer_name ?? 'Walk-in Customer' }}</span>
+        <span>Pelanggan&nbsp;: {{ $sale->customer->customer_name ?? 'Pelanggan Umum' }}</span>
         <span>Bayar&nbsp;: {{ $sale->payment_method }}</span>
     </div>
     @if($sale->customer?->address)
@@ -95,10 +95,10 @@
             <tr>
                 <th class="text-center" style="width: 4%;">No</th>
                 <th style="width: 34%;">Nama Produk</th>
-                <th class="text-center" style="width: 8%;">Qty</th>
+                <th class="text-center" style="width: 8%;">Jumlah</th>
                 <th class="text-center" style="width: 10%;">Satuan</th>
                 <th class="text-right" style="width: 14%;">Harga</th>
-                <th class="text-right" style="width: 8%;">Disc</th>
+                <th class="text-right" style="width: 8%;">Diskon</th>
                 <th class="text-right" style="width: 22%;">Subtotal</th>
             </tr>
         </thead>
@@ -153,7 +153,7 @@
     <div class="signatures">
         <div>
             <p>Penerima</p>
-            <div class="line">{{ $sale->customer->customer_name ?? 'Walk-in Customer' }}</div>
+            <div class="line">{{ $sale->customer->customer_name ?? 'Pelanggan Umum' }}</div>
         </div>
         <div>
             <p>Hormat Kami</p>

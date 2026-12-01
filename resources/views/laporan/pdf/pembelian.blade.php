@@ -92,7 +92,7 @@
         </tbody>
         <tfoot>
             <tr class="tfoot-row">
-                <td colspan="2" class="text-right">Grand Total</td>
+                <td colspan="2" class="text-right">Total Keseluruhan</td>
                 <td class="text-right">Rp {{ number_format($total, 0, ',', '.') }}</td>
                 <td class="text-right">100%</td>
             </tr>
@@ -128,7 +128,7 @@
         </tbody>
         <tfoot>
             <tr class="tfoot-row">
-                <td colspan="4" class="text-right">Grand Total</td>
+                <td colspan="4" class="text-right">Total Keseluruhan</td>
                 <td class="text-right">Rp {{ number_format($total, 0, ',', '.') }}</td>
             </tr>
         </tfoot>

@@ -42,7 +42,7 @@
                     @if($search || $filter)
                         <a href="{{ route('toko.index') }}"
                            class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-300">
-                            Reset
+                            Atur Ulang
                         </a>
                     @endif
                 </div>

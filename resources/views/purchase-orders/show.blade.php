@@ -34,7 +34,7 @@
                     </p>
                     <p>
                         <strong>Status:</strong>
-                        {{ $purchaseOrder->status }}
+                        {{ \App\Models\PurchaseOrder::statusLabel($purchaseOrder->status) }}
                     </p>
                     <p>
                         <strong>Catatan:</strong>
@@ -50,7 +50,7 @@
                                 Produk
                             </th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                                Qty Beli
+                                Jumlah Beli
                             </th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
                                 Satuan Beli

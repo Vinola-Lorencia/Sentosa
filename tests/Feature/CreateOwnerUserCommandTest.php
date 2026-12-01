@@ -91,7 +91,7 @@ class CreateOwnerUserCommandTest extends TestCase
         $existing = User::factory()->create(['email' => 'pemilik@contoh.test', 'name' => 'Lama']);
 
         $this->artisan('users:create-owner', ['email' => 'Pemilik@Contoh.test', 'name' => 'Baru'])
-            ->expectsOutputToContain('email has already been taken')
+            ->expectsOutputToContain('Email sudah digunakan')
             ->assertFailed();
 
         $this->assertSame(1, User::where('email', 'pemilik@contoh.test')->count());

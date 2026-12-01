@@ -28,11 +28,11 @@
                     </button>
                     <a href="{{ route('laporan.penjualan.excel', ['start_date' => $startDate, 'end_date' => $endDate]) }}"
                        class="inline-flex items-center px-4 py-2 bg-green-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-green-500">
-                        Export Excel
+                        Ekspor Excel
                     </a>
                     <a href="{{ route('laporan.penjualan.pdf', ['start_date' => $startDate, 'end_date' => $endDate]) }}"
                        class="inline-flex items-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-500">
-                        Export PDF
+                        Ekspor PDF
                     </a>
                 </form>
             </div>
@@ -60,7 +60,7 @@
             {{-- Omset Per Customer --}}
             <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden">
                 <div class="px-6 py-4 border-b border-gray-200">
-                    <h3 class="text-sm font-semibold text-gray-800">Penjualan per Customer</h3>
+                    <h3 class="text-sm font-semibold text-gray-800">Penjualan per Pelanggan</h3>
                     <p class="text-xs text-gray-500 mt-1">
                         Periode: {{ \Carbon\Carbon::parse($startDate)->format('d M Y') }} s/d
                         {{ \Carbon\Carbon::parse($endDate)->format('d M Y') }}
@@ -69,7 +69,7 @@
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Customer</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Pelanggan</th>
                             <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Jumlah Transaksi</th>
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Total Penjualan</th>
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">%</th>
@@ -110,7 +110,7 @@
                         @if($walkInTotal > 0)
                             <tr class="bg-gray-50">
                                 <td class="px-6 py-4 text-sm font-medium text-gray-500 italic">
-                                    Walk-in Customer
+                                    Pelanggan Umum
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-500 text-center">
                                     {{ $walkInCount }} transaksi
@@ -145,7 +145,7 @@
                     <tfoot class="bg-gray-50">
                         <tr>
                             <td colspan="2" class="px-6 py-4 text-right text-sm font-bold text-gray-700">
-                                Grand Total
+                                Total Keseluruhan
                             </td>
                             <td class="px-6 py-4 text-right text-sm font-bold text-indigo-600 whitespace-nowrap">
                                 Rp {{ number_format($total, 0, ',', '.') }}
@@ -168,7 +168,7 @@
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">No Invoice</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tanggal</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Customer</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Pelanggan</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Metode</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Total</th>
@@ -187,7 +187,7 @@
                                     {{ \Carbon\Carbon::parse($sale->sale_date)->format('d M Y') }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-900">
-                                    {{ $sale->customer->customer_name ?? 'Walk-in' }}
+                                    {{ $sale->customer->customer_name ?? 'Pelanggan Umum' }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-900">
                                     {{ $sale->payment_method }}
@@ -220,7 +220,7 @@
                     <tfoot class="bg-gray-50">
                         <tr>
                             <td colspan="5" class="px-6 py-4 text-right text-sm font-bold text-gray-700">
-                                Grand Total
+                                Total Keseluruhan
                             </td>
                             <td class="px-6 py-4 text-right text-sm font-bold text-indigo-600 whitespace-nowrap">
                                 Rp {{ number_format($total, 0, ',', '.') }}

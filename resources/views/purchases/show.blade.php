@@ -6,7 +6,7 @@
             </h2>
             <a href="{{ route('purchases.index') }}"
                class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-500">
-                Back
+                Kembali
             </a>
         </div>
     </x-slot>
@@ -49,7 +49,7 @@
                         </p>
                     </div>
                     <div>
-                        <p class="text-xs text-gray-500 uppercase font-medium">Notes</p>
+                        <p class="text-xs text-gray-500 uppercase font-medium">Catatan</p>
                         <p class="text-sm font-bold text-gray-900 mt-1">
                             {{ $purchase->notes ?? '-' }}
                         </p>
@@ -67,11 +67,11 @@
                     <table class="min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50">
                             <tr>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Product</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Qty Diterima</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Unit</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Harga / Unit</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Discount</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Produk</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jumlah Diterima</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Satuan</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Harga / Satuan</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Diskon</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Subtotal</th>
                             </tr>
                         </thead>
@@ -102,7 +102,7 @@
                         <tfoot class="bg-gray-50">
                             <tr>
                                 <td colspan="5" class="px-6 py-4 text-right text-sm font-bold text-gray-700">
-                                    Grand Total
+                                    Total Keseluruhan
                                 </td>
                                 <td class="px-6 py-4 text-sm font-bold text-green-700 whitespace-nowrap">
                                     Rp {{ number_format($purchase->total_amount, 0, ',', '.') }}
@@ -116,7 +116,7 @@
                 <div class="flex items-center justify-end gap-4 mt-6">
                     <a href="{{ route('purchases.edit', $purchase->purchase_id) }}"
                        class="inline-flex items-center px-4 py-2 bg-yellow-500 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-yellow-400">
-                        Edit
+                        Ubah
                     </a>
 
                     <form action="{{ route('purchases.destroy', $purchase->purchase_id) }}"
@@ -126,7 +126,7 @@
                         @method('DELETE')
                         <button type="submit"
                             class="inline-flex items-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-500">
-                            Delete
+                            Hapus
                         </button>
                     </form>
                 </div>

@@ -1,8 +1,8 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex items-center justify-between">
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Create Product') }}</h2>
-            <a href="{{ route('products.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-500">{{ __('Back') }}</a>
+            <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Tambah Produk') }}</h2>
+            <a href="{{ route('products.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-500">{{ __('Kembali') }}</a>
         </div>
     </x-slot>
 
@@ -15,14 +15,14 @@
                     <div class="space-y-6">
 
                         <div>
-                            <x-input-label for="product_name" :value="__('Product Name')" />
+                            <x-input-label for="product_name" :value="__('Nama Produk')" />
                             <x-text-input id="product_name" name="product_name" type="text" class="mt-1 block w-full" value="{{ old('product_name') }}" required autofocus autocomplete="off" />
                             <x-input-error :messages="$errors->get('product_name')" class="mt-2" />
                             <div id="product-name-warning" class="hidden mt-2 rounded-md bg-yellow-50 border border-yellow-200 p-3 text-sm text-yellow-800"></div>
                         </div>
 
                         <div>
-                            <x-input-label for="brand" :value="__('Brand')" />
+                            <x-input-label for="brand" :value="__('Merek')" />
                             <x-text-input id="brand" name="brand" type="text" class="mt-1 block w-full" value="{{ old('brand') }}" />
                             <x-input-error :messages="$errors->get('brand')" class="mt-2" />
                         </div>
@@ -50,28 +50,28 @@
                         </div>
 
                         <div>
-                            <x-input-label for="default_buy_price" :value="__('Default Buy Price')" />
-                            <x-text-input id="default_buy_price" name="default_buy_price" type="number" step="0.01" class="mt-1 block w-full" value="{{ old('default_buy_price', 0) }}" />
+                            <x-input-label for="default_buy_price" :value="__('Harga Beli Default')" />
+                            <x-rupiah-input id="default_buy_price" name="default_buy_price" class="mt-1 block w-full" :value="old('default_buy_price', 0)" />
                             <x-input-error :messages="$errors->get('default_buy_price')" class="mt-2" />
                         </div>
 
                         <div>
-                            <x-input-label for="default_buy_discount" :value="__('Default Buy Discount (%)')" />
+                            <x-input-label for="default_buy_discount" :value="__('Diskon Beli Default (%)')" />
                             <x-text-input id="default_buy_discount" name="default_buy_discount" type="number" step="0.01" class="mt-1 block w-full" value="{{ old('default_buy_discount', 0) }}" />
                             <x-input-error :messages="$errors->get('default_buy_discount')" class="mt-2" />
                         </div>
 
                         <div>
-                            <x-input-label for="sale_price" :value="__('Sale Price')" />
-                            <x-text-input id="sale_price" name="sale_price" type="number" step="0.01" class="mt-1 block w-full" value="{{ old('sale_price', 0) }}" />
+                            <x-input-label for="sale_price" :value="__('Harga Jual')" />
+                            <x-rupiah-input id="sale_price" name="sale_price" class="mt-1 block w-full" :value="old('sale_price', 0)" />
                             <x-input-error :messages="$errors->get('sale_price')" class="mt-2" />
                         </div>
 
                         <div>
-                            <x-input-label for="sale_unit" :value="__('Sale Unit')" />
+                            <x-input-label for="sale_unit" :value="__('Satuan Jual')" />
                             <select id="sale_unit" name="sale_unit"
                                 class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                <option value="">-- Pilih Sale Unit --</option>
+                                <option value="">-- Pilih Satuan Jual --</option>
                                 @foreach(['Buah', 'Lusin', 'Kodi', 'Gross', 'Set'] as $option)
                                     <option value="{{ $option }}"
                                         {{ strtolower(old('sale_unit', 'Buah')) === strtolower($option) ? 'selected' : '' }}>
@@ -83,10 +83,10 @@
                         </div>
 
                         <div>
-                            <x-input-label for="purchase_unit" :value="__('Purchase Unit')" />
+                            <x-input-label for="purchase_unit" :value="__('Satuan Beli')" />
                             <select id="purchase_unit" name="purchase_unit"
                                 class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                <option value="">-- Pilih Purchase Unit --</option>
+                                <option value="">-- Pilih Satuan Beli --</option>
                                 @foreach(['Dus', 'Goni', 'Karton', 'Ikat'] as $option)
                                     <option value="{{ $option }}"
                                         {{ strtolower(old('purchase_unit', 'Goni')) === strtolower($option) ? 'selected' : '' }}>
@@ -98,13 +98,13 @@
                         </div>
 
                         <div>
-                            <x-input-label for="dus_to_unit" :value="__('Dus to Unit')" />
+                            <x-input-label for="dus_to_unit" :value="__('Isi per Satuan Beli')" />
                             <x-text-input id="dus_to_unit" name="dus_to_unit" type="number" class="mt-1 block w-full" value="{{ old('dus_to_unit', 1) }}" />
                             <x-input-error :messages="$errors->get('dus_to_unit')" class="mt-2" />
                         </div>
 
                         <div>
-                            <x-input-label :value="__('Stock')" />
+                            <x-input-label :value="__('Stok')" />
                             <div class="mt-1 grid grid-cols-2 gap-4">
                                 <div>
                                     <x-text-input id="stock_qty" name="stock_qty" type="number" step="any" min="0" class="block w-full" value="{{ old('stock_qty', 0) }}" required />
@@ -127,8 +127,8 @@
                         </div>
 
                         <div class="flex items-center justify-end gap-4">
-                            <a href="{{ route('products.index') }}" class="underline text-sm text-gray-600 hover:text-gray-900">{{ __('Cancel') }}</a>
-                            <x-primary-button>{{ __('Save Product') }}</x-primary-button>
+                            <a href="{{ route('products.index') }}" class="underline text-sm text-gray-600 hover:text-gray-900">{{ __('Batal') }}</a>
+                            <x-primary-button>{{ __('Simpan Produk') }}</x-primary-button>
                         </div>
 
                     </div>

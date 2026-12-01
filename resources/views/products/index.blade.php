@@ -171,7 +171,7 @@
     <div id="photo-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
         <div class="bg-white rounded-lg shadow-lg w-full max-w-sm p-6">
             <h3 class="text-base font-semibold text-gray-900 mb-4" id="photo-modal-title">
-                Upload Foto Produk
+                Unggah Foto Produk
             </h3>
 
             <form id="photo-modal-form" enctype="multipart/form-data">
@@ -194,7 +194,7 @@
                     </button>
                     <button type="submit" id="photo-modal-submit"
                         class="px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-md hover:bg-indigo-500">
-                        Upload
+                        Unggah
                     </button>
                 </div>
             </form>
@@ -203,7 +203,7 @@
 
     <script>
         function openPhotoModal(productId, productName) {
-            document.getElementById('photo-modal-title').textContent = 'Upload Foto: ' + productName;
+            document.getElementById('photo-modal-title').textContent = 'Unggah Foto: ' + productName;
             document.getElementById('photo-modal-form').dataset.productId = productId;
             document.getElementById('photo-modal-input').value = '';
             document.getElementById('photo-modal-error').classList.add('hidden');
@@ -235,7 +235,7 @@
             const formData = new FormData(this);
 
             submitBtn.disabled = true;
-            submitBtn.textContent = 'Mengupload...';
+            submitBtn.textContent = 'Mengunggah...';
 
             // Real verb must stay POST — PHP only parses multipart/form-data
             // (and therefore $_FILES) on POST requests. PATCH is spoofed via
@@ -251,7 +251,7 @@
                 .then(async (res) => {
                     const data = await res.json().catch(() => ({}));
                     if (!res.ok) {
-                        throw new Error(data.errors?.image?.[0] || data.message || 'Upload gagal.');
+                        throw new Error(data.errors?.image?.[0] || data.message || 'Unggah gagal.');
                     }
                     return data;
                 })
@@ -268,7 +268,7 @@
                 })
                 .finally(() => {
                     submitBtn.disabled = false;
-                    submitBtn.textContent = 'Upload';
+                    submitBtn.textContent = 'Unggah';
                 });
         });
     </script>

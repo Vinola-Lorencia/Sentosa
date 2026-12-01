@@ -108,7 +108,7 @@
                         <a href="{{ route('suppliers.index') }}"
                             class="flex items-center gap-3 px-3 py-2 rounded-2xl text-sm font-medium hover:bg-slate-100
                             {{ request()->routeIs('suppliers.*') ? 'bg-slate-100' : '' }}">
-                            Suppliers
+                            Supplier
                         </a>
 
                         <a href="{{ route('customers.index') }}"
@@ -128,7 +128,7 @@
                         <a href="{{ route('purchase-orders.index') }}"
                             class="flex items-center gap-3 px-3 py-2 rounded-2xl text-sm font-medium hover:bg-slate-100
                             {{ request()->routeIs('purchase-orders.*') ? 'bg-slate-100' : '' }}">
-                            Purchase Orders
+                            Purchase Order
                         </a>
                         <a href="{{ route('purchases.index') }}"
                             class="flex items-center gap-3 px-3 py-2 rounded-2xl text-sm font-medium hover:bg-slate-100
@@ -201,19 +201,19 @@
             <!-- SETTINGS -->
             @if(auth()->user()->role?->role_name === 'Pemilik')
                 <div>
-                    <p class="text-xs font-semibold uppercase text-slate-400">Settings</p>
+                    <p class="text-xs font-semibold uppercase text-slate-400">Pengaturan</p>
 
                     <div class="mt-3 space-y-1">
                         <a href="{{ route('users.index') }}"
                             class="flex items-center gap-3 px-3 py-2 rounded-2xl text-sm font-medium hover:bg-slate-100
                             {{ request()->routeIs('users.*') ? 'bg-slate-100' : '' }}">
-                            Users
+                            Pengguna
                         </a>
 
                         <a href="{{ route('roles.index') }}"
                             class="flex items-center gap-3 px-3 py-2 rounded-2xl text-sm font-medium hover:bg-slate-100
                             {{ request()->routeIs('roles.*') ? 'bg-slate-100' : '' }}">
-                            Role
+                            Peran
                         </a>
                     </div>
                 </div>
@@ -225,7 +225,7 @@
         <div class="px-4 py-5 border-t border-gray-200">
 
             <p class="text-sm font-semibold text-slate-900">
-                {{ Auth::user()->name ?? 'User' }}
+                {{ Auth::user()->name ?? 'Pengguna' }}
             </p>
 
             <p class="text-xs text-slate-500">
@@ -236,7 +236,7 @@
 
                 <a href="{{ route('profile.edit') }}"
                     class="block px-3 py-2 rounded-xl text-sm hover:bg-slate-100">
-                    Profile
+                    Profil
                 </a>
 
                 <form method="POST" action="{{ route('logout') }}">

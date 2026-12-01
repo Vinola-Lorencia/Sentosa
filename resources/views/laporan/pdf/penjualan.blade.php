@@ -64,11 +64,11 @@
     </div>
 
     {{-- Penjualan per Customer --}}
-    <div class="section-title">Penjualan per Customer</div>
+    <div class="section-title">Penjualan per Pelanggan</div>
     <table class="data">
         <thead>
             <tr>
-                <th>Customer</th>
+                <th>Pelanggan</th>
                 <th class="text-center">Jumlah Transaksi</th>
                 <th class="text-right">Total Penjualan</th>
                 <th class="text-right">%</th>
@@ -95,7 +95,7 @@
             {{-- Walk-in --}}
             @if($walkInTotal > 0)
                 <tr>
-                    <td class="text-muted">Walk-in Customer</td>
+                    <td class="text-muted">Pelanggan Umum</td>
                     <td class="text-center">{{ $walkInCount }} transaksi</td>
                     <td class="text-right">Rp {{ number_format($walkInTotal, 0, ',', '.') }}</td>
                     <td class="text-right">
@@ -116,7 +116,7 @@
         </tbody>
         <tfoot>
             <tr class="tfoot-row">
-                <td colspan="2" class="text-right">Grand Total</td>
+                <td colspan="2" class="text-right">Total Keseluruhan</td>
                 <td class="text-right">Rp {{ number_format($total, 0, ',', '.') }}</td>
                 <td class="text-right">100%</td>
             </tr>
@@ -130,7 +130,7 @@
             <tr>
                 <th>No Invoice</th>
                 <th>Tanggal</th>
-                <th>Customer</th>
+                <th>Pelanggan</th>
                 <th>Metode</th>
                 <th>Status</th>
                 <th class="text-right">Total</th>
@@ -141,7 +141,7 @@
                 <tr>
                     <td>INV-{{ str_pad($sale->sale_id, 3, '0', STR_PAD_LEFT) }}</td>
                     <td>{{ \Carbon\Carbon::parse($sale->sale_date)->format('d/m/Y') }}</td>
-                    <td>{{ $sale->customer->customer_name ?? 'Walk-in' }}</td>
+                    <td>{{ $sale->customer->customer_name ?? 'Pelanggan Umum' }}</td>
                     <td>{{ $sale->payment_method }}</td>
                     <td>
                         @if($sale->payment_status === 'Lunas')
@@ -160,7 +160,7 @@
         </tbody>
         <tfoot>
             <tr class="tfoot-row">
-                <td colspan="5" class="text-right">Grand Total</td>
+                <td colspan="5" class="text-right">Total Keseluruhan</td>
                 <td class="text-right">Rp {{ number_format($total, 0, ',', '.') }}</td>
             </tr>
         </tfoot>

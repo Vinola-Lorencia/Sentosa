@@ -61,7 +61,7 @@
                             <thead>
                                 <tr class="text-left text-xs text-gray-400">
                                     <th class="pb-1 font-medium">Produk</th>
-                                    <th class="pb-1 font-medium text-right">Qty</th>
+                                    <th class="pb-1 font-medium text-right">Jumlah</th>
                                     <th class="pb-1 font-medium text-right">Harga Satuan</th>
                                     <th class="pb-1 font-medium text-right">Subtotal</th>
                                 </tr>

@@ -2,11 +2,11 @@
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                Edit Pembelian
+                Ubah Pembelian
             </h2>
             <a href="{{ route('purchases.index') }}"
                class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-500">
-                Back
+                Kembali
             </a>
         </div>
     </x-slot>
@@ -49,7 +49,7 @@
 
                         {{-- Notes --}}
                         <div>
-                            <x-input-label for="notes" :value="__('Notes')" />
+                            <x-input-label for="notes" :value="__('Catatan')" />
                             <textarea name="notes" id="notes" rows="2"
                                 class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">{{ old('notes', $purchase->notes) }}</textarea>
                         </div>
@@ -62,13 +62,13 @@
                                 <table class="min-w-full divide-y divide-gray-200">
                                     <thead class="bg-gray-50">
                                         <tr>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Product</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Purchase Qty</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Purchase Unit</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Qty Diterima</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Unit</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Harga / Unit</th>
-                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Discount %</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Produk</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jumlah Beli</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Satuan Beli</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jumlah Diterima</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Satuan</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Harga / Satuan</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Diskon %</th>
                                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Subtotal</th>
                                         </tr>
                                     </thead>
@@ -97,7 +97,7 @@
                                                     {{ $detail->unit }}
                                                 </td>
                                                 <td class="px-4 py-3">
-                                                    <input type="number" step="0.01" name="price[]"
+                                                    <input type="text" inputmode="numeric" autocomplete="off" x-rupiah name="price[]"
                                                         value="{{ $detail->price }}"
                                                         class="price-input w-36 border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
                                                 </td>
@@ -115,7 +115,7 @@
                                     <tfoot class="bg-gray-50">
                                         <tr>
                                             <td colspan="7" class="px-4 py-3 text-right text-sm font-bold text-gray-700">
-                                                Grand Total
+                                                Total Keseluruhan
                                             </td>
                                             <td class="px-4 py-3 text-sm font-bold text-gray-900 whitespace-nowrap" id="grand-total">
                                                 Rp {{ number_format($purchase->total_amount, 0, ',', '.') }}
@@ -130,7 +130,7 @@
                         <div class="flex items-center justify-end gap-4">
                             <a href="{{ route('purchases.show', $purchase->purchase_id) }}"
                                class="underline text-sm text-gray-600 hover:text-gray-900">Batal</a>
-                            <x-primary-button>Update Pembelian</x-primary-button>
+                            <x-primary-button>Perbarui Pembelian</x-primary-button>
                         </div>
 
                     </div>
@@ -144,7 +144,7 @@
 
             function calcSubtotal(row) {
                 const qty      = parseFloat(row.querySelector('.qty-input').value)      || 0;
-                const price    = parseFloat(row.querySelector('.price-input').value)    || 0;
+                const price    = parseRupiah(row.querySelector('.price-input').value)    || 0;
                 const discount = parseFloat(row.querySelector('.discount-input').value) || 0;
                 return qty * price * (1 - discount / 100);
             }

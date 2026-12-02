@@ -62,6 +62,12 @@
                                     <span class="px-2 py-1 text-xs font-medium rounded-full {{ $paymentClass }}">
                                         {{ $sale->payment_method }}
                                     </span>
+                                    @if($sale->is_new)
+                                        {{-- Pesanan online/WhatsApp yang belum ditekan "Proses". --}}
+                                        <span class="ml-1 px-2 py-1 text-xs font-medium rounded-full bg-yellow-100 text-yellow-800" data-badge="belum-diproses">
+                                            Belum diproses
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-4 text-sm font-semibold text-gray-900">
                                     Rp {{ number_format($sale->total_amount, 0, ',', '.') }}
